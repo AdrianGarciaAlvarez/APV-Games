@@ -1,0 +1,6 @@
+@ApVapi_HostAddress = http://localhost:5261
+
+GET {{ApVapi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
