@@ -1,13 +1,13 @@
-using Repositorio;
 using MongoDB.Driver;
+using Modelo.Valoracion;
+using Repositorio;
 
 public class RepositorioValoraciones : IRepositorio<Valoracion, string>
 {
     private readonly IMongoCollection<Valoracion> valoraciones;
 
-    public RepositorioValoraciones(){
-        var client = new MongoClient("uri");
-        var database = client.GetDatabase("arso2025");
+    public RepositorioValoraciones(IMongoDatabase database){
+       
         valoraciones=database.GetCollection<Valoracion>("valoraciones");
     }
     public string Add(Valoracion entity)

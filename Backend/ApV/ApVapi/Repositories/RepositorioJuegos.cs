@@ -1,13 +1,12 @@
-using Repositorio;
 using MongoDB.Driver;
-
+using Modelo.GameFile;
+using Repositorio;
 public class RepositorioJuegos : IRepositorio<GameFile, string>
 {
     private readonly IMongoCollection<GameFile> juegos;
 
-    public RepositorioJuegos(){
-        var client = new MongoClient("uri");
-        var database = client.GetDatabase("arso2025");
+    public RepositorioJuegos(IMongoDatabase database){
+       
         juegos=database.GetCollection<GameFile>("juegos");
     }
     public string Add(GameFile entity)

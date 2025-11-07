@@ -1,7 +1,9 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
-public class GameFile
+namespace Modelo.GameFile
+{
+    public class GameFile
 {
     [BsonId]
     [BsonRepresentation(BsonType.ObjectId)]
@@ -28,3 +30,5 @@ public class GameFile
     Accion,
     Aventura
 }
+}
+

@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 
-
 namespace Repositorio
 {
     public interface IRepositorio<T, K>
@@ -21,4 +20,6 @@ namespace Repositorio
         List<K> GetIds();
     }
 
+
 }
+    

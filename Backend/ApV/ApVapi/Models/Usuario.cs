@@ -1,15 +1,18 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
-
-public class Usuario
+namespace Modelo.Usuario
 {
-    [BsonId]
-    [BsonRepresentation(BsonType.ObjectId)]
-    public string Id { get; set; } = string.Empty;
+    public class Usuario
+    {
+        [BsonId]
+        [BsonRepresentation(BsonType.ObjectId)]
+        public string Id { get; set; } = string.Empty;
 
-    public string Nombre { get; set; } = string.Empty;
-    public string Email { get; set; } = string.Empty;
+         public string Nombre { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+    }
 }
+
 
 

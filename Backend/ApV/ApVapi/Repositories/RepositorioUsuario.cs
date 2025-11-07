@@ -1,13 +1,12 @@
-using Repositorio;
 using MongoDB.Driver;
-
+using Modelo.Usuario;
+using Repositorio;
 public class RepositorioUsuarios : IRepositorio<Usuario, string>
 {
     private readonly IMongoCollection<Usuario> usuarios;
 
-    public RepositorioUsuarios(){
-        var client = new MongoClient("uri");
-        var database = client.GetDatabase("arso2025");
+    public RepositorioUsuarios(IMongoDatabase database){
+        
         usuarios=database.GetCollection<Usuario>("usuarios");
     }
     public string Add(Usuario entity)

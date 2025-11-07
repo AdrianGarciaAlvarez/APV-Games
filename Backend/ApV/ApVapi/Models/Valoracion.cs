@@ -1,6 +1,8 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
-public class Valoracion
+namespace Modelo.Valoracion
+{
+    public class Valoracion
 {
     [BsonId]
     [BsonRepresentation(BsonType.ObjectId)]
@@ -14,4 +16,5 @@ public class Valoracion
 
     public int Puntuacion { get; set; }
     public string Comentario { get; set; } = string.Empty;
+}
 }
