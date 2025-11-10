@@ -37,3 +37,5 @@ C:\Users\ADRIAN\Documents\GitHub\TFG-AplicacionVideojuegos\Backend\ApV\ApVapi\ob
 C:\Users\ADRIAN\Documents\GitHub\TFG-AplicacionVideojuegos\Backend\ApV\ApVapi\obj\Debug\net8.0\ApVapi.pdb
 C:\Users\ADRIAN\Documents\GitHub\TFG-AplicacionVideojuegos\Backend\ApV\ApVapi\obj\Debug\net8.0\ApVapi.genruntimeconfig.cache
 C:\Users\ADRIAN\Documents\GitHub\TFG-AplicacionVideojuegos\Backend\ApV\ApVapi\obj\Debug\net8.0\ref\ApVapi.dll
+C:\Users\ADRIAN\Documents\GitHub\TFG-AplicacionVideojuegos\Backend\ApV\ApVapi\bin\Debug\net8.0\AWSSDK.Core.dll
+C:\Users\ADRIAN\Documents\GitHub\TFG-AplicacionVideojuegos\Backend\ApV\ApVapi\bin\Debug\net8.0\AWSSDK.S3.dll

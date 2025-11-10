@@ -8,11 +8,31 @@
     ".NETCoreApp,Version=v8.0": {
       "ApVapi/1.0.0": {
         "dependencies": {
+          "AWSSDK.S3": "4.0.11.1",
           "MongoDB.Driver": "3.3.0",
           "Swashbuckle.AspNetCore": "6.6.2"
         },
         "runtime": {
           "ApVapi.dll": {}
+        }
+      },
+      "AWSSDK.Core/4.0.3": {
+        "runtime": {
+          "lib/net8.0/AWSSDK.Core.dll": {
+            "assemblyVersion": "4.0.0.0",
+            "fileVersion": "4.0.3.0"
+          }
+        }
+      },
+      "AWSSDK.S3/4.0.11.1": {
+        "dependencies": {
+          "AWSSDK.Core": "4.0.3"
+        },
+        "runtime": {
+          "lib/net8.0/AWSSDK.S3.dll": {
+            "assemblyVersion": "4.0.0.0",
+            "fileVersion": "4.0.11.1"
+          }
         }
       },
       "DnsClient/1.6.1": {
@@ -151,6 +171,20 @@
       "type": "project",
       "serviceable": false,
       "sha512": ""
+    },
+    "AWSSDK.Core/4.0.3": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-haZXE5wMsr1MISFmeMC6wbHjFjQ5f+g84W8EIcqvV/Su5ET6N8BOJxtFPvm3EnHElRuaaTgMwTEn2G9JZ4wBpw==",
+      "path": "awssdk.core/4.0.3",
+      "hashPath": "awssdk.core.4.0.3.nupkg.sha512"
+    },
+    "AWSSDK.S3/4.0.11.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-VJF0IYSJBc6u4ODm3ijByLnyyZdHVNtxt9tvtEeLPelp4XtRbZt9+Gqd/tbMtV2WWOBQ2CKIgWjmI3RXjQCUCw==",
+      "path": "awssdk.s3/4.0.11.1",
+      "hashPath": "awssdk.s3.4.0.11.1.nupkg.sha512"
     },
     "DnsClient/1.6.1": {
       "type": "package",

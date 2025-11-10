@@ -1,9 +1,11 @@
 {
   "version": 2,
-  "dgSpecHash": "4d5T0s8c7Yg=",
+  "dgSpecHash": "2kwSQix2iPM=",
   "success": true,
   "projectFilePath": "C:\\Users\\ADRIAN\\Documents\\GitHub\\TFG-AplicacionVideojuegos\\Backend\\ApV\\ApVapi\\ApVapi.csproj",
   "expectedPackageFiles": [
+    "C:\\Users\\ADRIAN\\.nuget\\packages\\awssdk.core\\4.0.3\\awssdk.core.4.0.3.nupkg.sha512",
+    "C:\\Users\\ADRIAN\\.nuget\\packages\\awssdk.s3\\4.0.11.1\\awssdk.s3.4.0.11.1.nupkg.sha512",
     "C:\\Users\\ADRIAN\\.nuget\\packages\\dnsclient\\1.6.1\\dnsclient.1.6.1.nupkg.sha512",
     "C:\\Users\\ADRIAN\\.nuget\\packages\\microsoft.extensions.apidescription.server\\6.0.5\\microsoft.extensions.apidescription.server.6.0.5.nupkg.sha512",
     "C:\\Users\\ADRIAN\\.nuget\\packages\\microsoft.extensions.logging.abstractions\\2.0.0\\microsoft.extensions.logging.abstractions.2.0.0.nupkg.sha512",

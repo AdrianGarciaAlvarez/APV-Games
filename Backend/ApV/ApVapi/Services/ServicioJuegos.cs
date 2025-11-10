@@ -1,11 +1,22 @@
 using Modelo.GameFile;
 using Repositorio;
+using Amazon.S3;
+using Amazon.S3.Transfer;
+using Microsoft.VisualBasic;
+
 namespace Servicio.Juegos
 {
     public interface IServicioJuegos
     {
 
-        String Create(GameFile juego);
+        public Task<string> SubirJuego(
+        Stream archivoStream,
+        string fileName,
+        string descripcion,
+        string nombreJuego,
+        string nombreUsuario,
+        string version,
+        List<Categoria> categorias);
 
         void Update(GameFile juego);
 
@@ -17,14 +28,47 @@ namespace Servicio.Juegos
     public class ServicioJuegos : IServicioJuegos
     {
         private IRepositorio<GameFile, string> repositorio;
-        public ServicioJuegos(IRepositorio<GameFile, string> repositorio)
+        private IAmazonS3 _s3Client;
+        private string _bucket = string.Empty;
+        public ServicioJuegos(IRepositorio<GameFile, string> repositorio, IAmazonS3 s3Client, IConfiguration cfg)
         {
             this.repositorio = repositorio;
+            _s3Client = s3Client;
+            _bucket = cfg["Storage:S3:BucketName"]??" ";
         }
-        public string Create(GameFile juego)
+      
+        public async Task<string> SubirJuego(
+        Stream archivoStream,
+        string fileName,
+        string descripcion,
+        string nombreJuego,
+        string nombreUsuario,
+        string version,
+        List<Categoria> categorias)
+    {
+        var key = $"games/{nombreJuego}/{nombreUsuario}/{Guid.NewGuid()}_{fileName}";
+
+        using var transferUtility = new TransferUtility(_s3Client);
+       
+
+        await transferUtility.UploadAsync(archivoStream, _bucket, key);
+
+        var gameFile = new GameFile
         {
-            return repositorio.Add(juego);
-        }
+            GameName = nombreJuego,
+            StorageKey = key,
+            Size = archivoStream.Length,
+            UserId = nombreUsuario,
+            Version = version,
+            FechaCreacion = DateTime.UtcNow,
+            Categorias = categorias,
+            Description = descripcion
+        };
+
+        return repositorio.Add(gameFile);
+
+        
+    }
         public void Update(GameFile juego)
         {
             repositorio.Update(juego);

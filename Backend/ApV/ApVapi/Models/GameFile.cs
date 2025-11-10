@@ -10,6 +10,7 @@ namespace Modelo.GameFile
     public string Id { get; set; } = string.Empty;
 
     public string GameName { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
     public string StorageKey { get; set; } = string.Empty; //LLave Almacenamiento de MinIo
 
     public double Size { get; set; } //En Bytes
