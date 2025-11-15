@@ -1,9 +1,13 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Servicio.Usuarios;
 using Servicio.Juegos;
 using Modelo.Usuario;
 using Modelo.GameFile;
 using Dto.subida;
+using Dto.Usuario;
+using Microsoft.AspNetCore.Authorization;
+
 namespace APV.Controladores
 {
     [Route("api/usuarios")]
@@ -16,21 +20,61 @@ namespace APV.Controladores
         {
             _servicio = servicio;
         }
-        [HttpPost]
-        public ActionResult<Usuario> CrearUsuario([FromBody] Usuario usuario)
-        {
-            string id = _servicio.Create(usuario);
-            return CreatedAtRoute("getUsuario", new { id = usuario.Id }, usuario);
-        }
-        [HttpGet("{id}", Name = "getUsuario")]
-        public ActionResult<Usuario> getUsuario(string id)
-        {
-            var usuario = _servicio.Get(id);
-            if (usuario == null)
-                return NotFound();
+        
 
-            return Ok(usuario);
+        [HttpPost]
+        public ActionResult<AuthResponseDto> Registrar([FromBody] RegisterDto dto)
+        {
+            try
+            {
+                var response = _servicio.Register(dto);
+                var cookieOptions = new CookieOptions
+                {
+                    HttpOnly = true,
+                    Secure = true,
+                    SameSite = SameSiteMode.Strict,
+                    Expires = DateTimeOffset.UtcNow.AddDays(7)
+                };
+                Response.Cookies.Append("jwt", response.Token, cookieOptions);
+                return  Ok(response);
+
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { error = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = ex.Message });
+            }
         }
+
+        [HttpPost("login")]
+        public ActionResult<AuthResponseDto> Login([FromBody] LoginDto dto)
+        {
+            try
+            {
+                var response = _servicio.Login(dto);
+                var cookieOptions = new CookieOptions
+                {
+                    HttpOnly = true,
+                    Secure = true,
+                    SameSite = SameSiteMode.Strict,
+                    Expires = DateTimeOffset.UtcNow.AddDays(7)
+                };
+                Response.Cookies.Append("jwt", response.Token, cookieOptions);
+                return Ok(response);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Unauthorized(new { error = "Credenciales inválidas" });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+        
     }
     [Route("api/juegos")]
     [ApiController]
@@ -46,6 +90,7 @@ namespace APV.Controladores
         }  
 
         [HttpPost]
+        [Authorize] // requiere JWT válido (se acepta token en header Bearer o en cookie "jwt")
         [RequestFormLimits(MultipartBodyLengthLimit = 500L * 1024 * 1024)]
         [RequestSizeLimit(500L * 1024 * 1024)]
         public async Task<IActionResult> SubirJuego([FromForm] SubidaJuegosDTO dto)
@@ -71,17 +116,19 @@ namespace APV.Controladores
                     }
                 }
 
-                var gameFile = await _servicio.SubirJuego(
+                // Llamada al servicio: se pasa la portada opcional
+                var id = await _servicio.SubirJuego(
                     dto.Archivo.OpenReadStream(),
                     dto.Archivo.FileName,
                     dto.Descripcion,
                     dto.NombreJuego,
                     dto.NombreUsuario,
                     dto.Version,
-                    dto.Categorias
+                    categoriasEnum,
+                    dto.CoverImage
                 );
 
-                return Ok(gameFile);
+                return CreatedAtRoute("getJuego", new { id }, new { id });
             }
             catch (Exception ex)
             {
@@ -89,7 +136,53 @@ namespace APV.Controladores
                 return StatusCode(500, new { error = ex.Message, stackTrace = ex.StackTrace });
             }
         }
+
+        // Obtener juego (añadir ruta para CreatedAtRoute)
+        [HttpGet("{id}", Name = "getJuego")]
+        public ActionResult<GameFile> GetJuego(string id)
+        {
+            var juego = _servicio.Get(id);
+            if (juego == null) return NotFound();
+            return Ok(juego);
+        }
+
+        // Endpoint para añadir imágenes de galería (operación separada)
+        [HttpPost("{id}/media/imagenes")]
+        [RequestFormLimits(MultipartBodyLengthLimit = 200L * 1024 * 1024)]
+        [RequestSizeLimit(200L * 1024 * 1024)]
+        public async Task<IActionResult> AddGalleryImages(string id, [FromForm] List<IFormFile> images)
+        {
+            try
+            {
+                if (images == null || images.Count == 0) return BadRequest("No images provided");
+                await _servicio.AddGalleryImages(id, images);
+                return NoContent();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al subir imágenes de galería");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
+        // Endpoint para añadir trailer (operación separada)
+        [HttpPost("{id}/media/trailer")]
+        [RequestFormLimits(MultipartBodyLengthLimit = 500L * 1024 * 1024)]
+        [RequestSizeLimit(500L * 1024 * 1024)]
+        public async Task<IActionResult> AddTrailer(string id, [FromForm] IFormFile trailer)
+        {
+            try
+            {
+                if (trailer == null) return BadRequest("No trailer provided");
+                await _servicio.AddTrailer(id, trailer);
+                return NoContent();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al subir trailer");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
     }
-    
 }
 

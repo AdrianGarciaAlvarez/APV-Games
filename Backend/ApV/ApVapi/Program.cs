@@ -8,6 +8,10 @@ using Servicio.Usuarios;
 using Amazon.S3;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+using System.Threading.Tasks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -85,17 +89,58 @@ builder.Services.AddSingleton<IAmazonS3>(sp =>
 });
 
 
-builder.Services.AddSingleton<IRepositorio<Usuario,string>,RepositorioUsuarios>();
 builder.Services.AddSingleton<IRepositorio<GameFile, string>, RepositorioJuegos>();
 builder.Services.AddSingleton<IRepositorio<Valoracion, string>, RepositorioValoraciones>();
 
 builder.Services.AddSingleton<IServicioJuegos, ServicioJuegos>();
-builder.Services.AddSingleton<IServicioUsuarios, ServicioUsuarios>();
+builder.Services.AddScoped<IRepositorioUsuarios, RepositorioUsuarios>();
+
+// Si todavía necesitas la interfaz genérica en otros sitios, mapea a la misma instancia:
+builder.Services.AddSingleton<IRepositorio<Usuario, string>>(sp => sp.GetRequiredService<IRepositorioUsuarios>());
+
+// Registra el servicio de usuarios
+builder.Services.AddScoped<IServicioUsuarios, ServicioUsuarios>();
+
+// Añadir configuración de autenticación JWT
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    var key = builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key missing");
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)),
+        ValidateIssuer = !string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Issuer"]),
+        ValidIssuer = builder.Configuration["Jwt:Issuer"],
+        ValidateAudience = !string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Audience"]),
+        ValidAudience = builder.Configuration["Jwt:Audience"],
+        ValidateLifetime = true,
+        ClockSkew = TimeSpan.FromMinutes(1)
+    };
+
+    // Leer token desde cookie "jwt" (si usas cookie HttpOnly)
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            if (context.Request.Cookies.TryGetValue("jwt", out var tokenFromCookie))
+                context.Token = tokenFromCookie;
+            return Task.CompletedTask;
+        }
+    };
+});
 
 var app = builder.Build();
 
-// Asegurar que CORS se aplique antes de otras middleware críticas (preflight)
 app.UseCors("PermitirFrontend");
+
+// Añadir estos middlewares antes de MapControllers()
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Middleware de manejo de errores global
 app.UseExceptionHandler(errorApp =>

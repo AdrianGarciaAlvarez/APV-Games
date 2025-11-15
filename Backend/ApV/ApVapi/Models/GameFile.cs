@@ -11,7 +11,7 @@ namespace Modelo.GameFile
 
     public string GameName { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
-    public string StorageKey { get; set; } = string.Empty; //LLave Almacenamiento de MinIo
+    public string StorageKey { get; set; } = string.Empty; // Llave almacenamiento del fichero principal
 
     public double Size { get; set; } //En Bytes
 
@@ -23,6 +23,15 @@ namespace Modelo.GameFile
 
     [BsonRepresentation(BsonType.String)]
     public List<Categoria> Categorias { get; set; } = new();
+
+    // Nueva: portada (opcional)
+    public string CoverImageKey { get; set; } = string.Empty;
+
+    // Nueva: galería de imágenes
+    public List<string> GalleryImageKeys { get; set; } = new();
+
+    // Nueva: trailer / video opcional
+    public string TrailerVideoKey { get; set; } = string.Empty;
 }
 
     public enum Categoria
