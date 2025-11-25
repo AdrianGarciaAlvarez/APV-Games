@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("ApVapi")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+e4074daf4acbda91eab357d1b718eb29491a332f")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+aaf37ce2b1fe079ef64356892701dfbbda4b188d")]
 [assembly: System.Reflection.AssemblyProductAttribute("ApVapi")]
 [assembly: System.Reflection.AssemblyTitleAttribute("ApVapi")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

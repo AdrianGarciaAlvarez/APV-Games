@@ -21,6 +21,7 @@ namespace Servicio.Juegos
 
         Task AddGalleryImages(string gameId, List<IFormFile> images);
         Task AddTrailer(string gameId, IFormFile trailer);
+        Task<(Stream stream, string fileName, string contentType)> DescargarJuego(string gameId);
 
         void Update(GameFile juego);
 
@@ -31,7 +32,7 @@ namespace Servicio.Juegos
 
     public class ServicioJuegos : IServicioJuegos
     {
-        private IRepositorio<GameFile, string> repositorio;
+        private IRepositorio<GameFile, string> _repositorio;
         private IAmazonS3 _s3Client;
         private string _bucket = string.Empty;
         private string _defaultCoverKey = "defaults/cover.png";
@@ -39,7 +40,7 @@ namespace Servicio.Juegos
 
         public ServicioJuegos(IRepositorio<GameFile, string> repositorio, IAmazonS3 s3Client, IConfiguration cfg)
         {
-            this.repositorio = repositorio;
+            _repositorio = repositorio;
             _s3Client = s3Client;
             _cfg = cfg;
             _bucket = cfg["Storage:S3:BucketName"] ?? string.Empty;
@@ -63,12 +64,24 @@ namespace Servicio.Juegos
             // Subir archivo principal
             await transferUtility.UploadAsync(archivoStream, _bucket, key);
 
+            // Detectar ContentType basado en la extensión
+            var extension = Path.GetExtension(fileName).ToLowerInvariant();
+            var contentType = extension switch
+            {
+                ".zip" => "application/zip",
+                ".rar" => "application/x-rar-compressed",
+                ".7z" => "application/x-7z-compressed",
+                ".exe" => "application/x-msdownload",
+                _ => "application/octet-stream"
+            };
+
             // Crear objeto GameFile
             var gameFile = new GameFile
             {
                 GameName = nombreJuego,
                 StorageKey = key,
                 Size = archivoStream.Length,
+                ContentType = contentType,
                 UserId = nombreUsuario,
                 Version = version,
                 FechaCreacion = DateTime.UtcNow,
@@ -89,15 +102,15 @@ namespace Servicio.Juegos
                 gameFile.CoverImageKey = _defaultCoverKey;
             }
 
-            // Guardar metadata en repositorio y devolver id
-            return repositorio.Add(gameFile);
+            
+            return _repositorio.Add(gameFile);
         }
 
         public async Task AddGalleryImages(string gameId, List<IFormFile> images)
         {
             if (images == null || images.Count == 0) return;
 
-            var game = repositorio.GetById(gameId);
+            var game = _repositorio.GetById(gameId);
             if (game == null) throw new ArgumentException("Juego no encontrado", nameof(gameId));
 
             using var transferUtility = new TransferUtility(_s3Client);
@@ -110,14 +123,14 @@ namespace Servicio.Juegos
                 game.GalleryImageKeys.Add(key);
             }
 
-            repositorio.Update(game);
+            _repositorio.Update(game);
         }
 
         public async Task AddTrailer(string gameId, IFormFile trailer)
         {
             if (trailer == null) throw new ArgumentNullException(nameof(trailer));
 
-            var game = repositorio.GetById(gameId);
+            var game = _repositorio.GetById(gameId);
             if (game == null) throw new ArgumentException("Juego no encontrado", nameof(gameId));
 
             using var transferUtility = new TransferUtility(_s3Client);
@@ -127,23 +140,37 @@ namespace Servicio.Juegos
             await transferUtility.UploadAsync(stream, _bucket, key);
 
             game.TrailerVideoKey = key;
-            repositorio.Update(game);
+            _repositorio.Update(game);
+        }
+
+        public async Task<(Stream stream, string fileName, string contentType)> DescargarJuego(string gameId)
+        {
+            var game = _repositorio.GetById(gameId);
+            if (game == null) throw new ArgumentException("Juego no encontrado", nameof(gameId));
+
+            var response = await _s3Client.GetObjectAsync(_bucket, game.StorageKey);
+            
+            var extension = Path.GetExtension(game.StorageKey);
+            var fileName = $"{game.GameName}_v{game.Version}{extension}";
+            var contentType = game.ContentType;
+
+            return (response.ResponseStream, fileName, contentType);
         }
 
         public void Update(GameFile juego)
         {
-            repositorio.Update(juego);
+            _repositorio.Update(juego);
         }
 
         public GameFile Get(string id)
         {
-            return repositorio.GetById(id);
+            return _repositorio.GetById(id);
         }
 
         public void Remove(string id)
         {
-            GameFile juego = repositorio.GetById(id);
-            repositorio.Delete(juego);
+            GameFile juego = _repositorio.GetById(id);
+            _repositorio.Delete(juego);
         }
     }
 }

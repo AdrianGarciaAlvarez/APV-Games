@@ -90,9 +90,7 @@ namespace APV.Controladores
         }  
 
         [HttpPost]
-        [Authorize] // requiere JWT válido (se acepta token en header Bearer o en cookie "jwt")
-        [RequestFormLimits(MultipartBodyLengthLimit = 500L * 1024 * 1024)]
-        [RequestSizeLimit(500L * 1024 * 1024)]
+        [Authorize]
         public async Task<IActionResult> SubirJuego([FromForm] SubidaJuegosDTO dto)
         {
             _logger.LogInformation("Iniciando carga de juego");
@@ -146,10 +144,8 @@ namespace APV.Controladores
             return Ok(juego);
         }
 
-        // Endpoint para añadir imágenes de galería (operación separada)
+        // Endpoint para añadir imágenes de galería 
         [HttpPost("{id}/media/imagenes")]
-        [RequestFormLimits(MultipartBodyLengthLimit = 200L * 1024 * 1024)]
-        [RequestSizeLimit(200L * 1024 * 1024)]
         public async Task<IActionResult> AddGalleryImages(string id, [FromForm] List<IFormFile> images)
         {
             try
@@ -165,10 +161,8 @@ namespace APV.Controladores
             }
         }
 
-        // Endpoint para añadir trailer (operación separada)
+        // Endpoint para añadir trailer 
         [HttpPost("{id}/media/trailer")]
-        [RequestFormLimits(MultipartBodyLengthLimit = 500L * 1024 * 1024)]
-        [RequestSizeLimit(500L * 1024 * 1024)]
         public async Task<IActionResult> AddTrailer(string id, [FromForm] IFormFile trailer)
         {
             try
@@ -180,6 +174,26 @@ namespace APV.Controladores
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al subir trailer");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
+        [HttpGet("{id}/download")]
+        public async Task<IActionResult> DescargarJuego(string id)
+        {
+            try
+            {
+                var (stream, fileName, contentType) = await _servicio.DescargarJuego(id);
+                
+                return File(stream, contentType, fileName, enableRangeProcessing: true);
+            }
+            catch (ArgumentException ex)
+            {
+                return NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al descargar juego");
                 return StatusCode(500, new { error = ex.Message });
             }
         }

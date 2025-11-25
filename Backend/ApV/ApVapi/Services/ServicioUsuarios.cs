@@ -1,10 +1,6 @@
-using System;
-using System.Linq;
-using System.Collections.Generic;
 using System.Text;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Identity;
 using Modelo.Usuario;
@@ -18,7 +14,7 @@ namespace Servicio.Usuarios
         AuthResponseDto Register(RegisterDto dto);
         AuthResponseDto Login(LoginDto dto);
         Usuario Get(string id);
-       
+        void UpdatePassword(string id, string newPassword);
     }
 
     public class ServicioUsuarios : IServicioUsuarios
@@ -35,11 +31,13 @@ namespace Servicio.Usuarios
 
         public AuthResponseDto Register(RegisterDto dto)
         {
-            // Comprueba existencia por email
+            
             var usuarioExistente = repositorio.GetByEmail(dto.Email);
             if (usuarioExistente != null)
                 throw new InvalidOperationException("El correo ya está registrado");
-
+            usuarioExistente = repositorio.GetByNombre(dto.Nombre);
+             if (usuarioExistente != null)
+                throw new InvalidOperationException("El nombre de usuario ya está registrado");
             var usuario = new Usuario
             {
                 Nombre = dto.Nombre,
@@ -63,7 +61,6 @@ namespace Servicio.Usuarios
 
         public AuthResponseDto Login(LoginDto dto)
         {
-            // Buscar usuario por email
             var usuario = repositorio.GetByEmail(dto.Email);
             if (usuario == null)
                 throw new UnauthorizedAccessException("Credenciales inválidas");
@@ -82,14 +79,6 @@ namespace Servicio.Usuarios
                 Email = usuario.Email
             };
         }
-
-        public Usuario Get(string id)
-        {
-            return repositorio.GetById(id);
-        }
-
-       
-
         private string GenerateJwtToken(Usuario usuario)
         {
             var key = configuration["Jwt:Key"];
@@ -118,6 +107,27 @@ namespace Servicio.Usuarios
             );
 
             return new JwtSecurityTokenHandler().WriteToken(token);
+        }
+
+        public Usuario Get(string id)
+        {
+            return repositorio.GetById(id);
+        }
+
+        public void UpdatePassword(string id, string newPassword)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+                throw new ArgumentException("Id no puede estar vacío.", nameof(id));
+
+            if (string.IsNullOrWhiteSpace(newPassword))
+                throw new ArgumentException("La nueva contraseña no puede estar vacía.", nameof(newPassword));
+
+            var usuario = repositorio.GetById(id);
+            if (usuario == null)
+                throw new KeyNotFoundException("Usuario no encontrado.");
+
+            usuario.PasswordHash = hasher.HashPassword(usuario, newPassword);
+            repositorio.Update(usuario);
         }
     }
 }

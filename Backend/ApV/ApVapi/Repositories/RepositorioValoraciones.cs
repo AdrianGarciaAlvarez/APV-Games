@@ -1,19 +1,25 @@
 using MongoDB.Driver;
 using Modelo.Valoracion;
-using Repositorio;
 
-public class RepositorioValoraciones : IRepositorio<Valoracion, string>
+namespace Repositorio
 {
-    private readonly IMongoCollection<Valoracion> valoraciones;
-
-    public RepositorioValoraciones(IMongoDatabase database){
-       
-        valoraciones=database.GetCollection<Valoracion>("valoraciones");
+    public interface IRepositorioValoraciones : IRepositorio<Valoracion, string>
+    {
+        
     }
-    public string Add(Valoracion entity)
+
+    public class RepositorioValoraciones : IRepositorioValoraciones
+    {
+        private readonly IMongoCollection<Valoracion> valoraciones;
+
+        public RepositorioValoraciones(IMongoDatabase database)
+        {
+            valoraciones = database.GetCollection<Valoracion>("valoraciones");
+        }
+
+        public string Add(Valoracion entity)
         {
             valoraciones.InsertOne(entity);
-
             return entity.Id;
         }
 
@@ -41,10 +47,8 @@ public class RepositorioValoraciones : IRepositorio<Valoracion, string>
 
         public List<string> GetIds()
         {
-            var todas =  valoraciones.Find(_ => true).ToList();
-
+            var todas = valoraciones.Find(_ => true).ToList();
             return todas.Select(p => p.Id).ToList();
-
         }
-    
+    }
 }

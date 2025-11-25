@@ -1,18 +1,25 @@
 using MongoDB.Driver;
 using Modelo.GameFile;
-using Repositorio;
-public class RepositorioJuegos : IRepositorio<GameFile, string>
-{
-    private readonly IMongoCollection<GameFile> juegos;
 
-    public RepositorioJuegos(IMongoDatabase database){
-       
-        juegos=database.GetCollection<GameFile>("juegos");
+namespace Repositorio
+{
+    public interface IRepositorioJuegos : IRepositorio<GameFile, string>
+    {
+        
     }
-    public string Add(GameFile entity)
+
+    public class RepositorioJuegos : IRepositorioJuegos
+    {
+        private readonly IMongoCollection<GameFile> juegos;
+
+        public RepositorioJuegos(IMongoDatabase database)
+        {
+            juegos = database.GetCollection<GameFile>("juegos");
+        }
+
+        public string Add(GameFile entity)
         {
             juegos.InsertOne(entity);
-
             return entity.Id;
         }
 
@@ -40,10 +47,8 @@ public class RepositorioJuegos : IRepositorio<GameFile, string>
 
         public List<string> GetIds()
         {
-            var todas =  juegos.Find(_ => true).ToList();
-
+            var todas = juegos.Find(_ => true).ToList();
             return todas.Select(p => p.Id).ToList();
-
         }
-    
+    }
 }

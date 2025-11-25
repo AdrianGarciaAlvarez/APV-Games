@@ -5,34 +5,40 @@ using Modelo.Valoracion;
 using Repositorio;
 using Servicio.Juegos;
 using Servicio.Usuarios;
+using Servicio.Valoraciones;
 using Amazon.S3;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
-using System.Threading.Tasks;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Aumentar límite de tamaño de archivo
+// CONFIGURACIÓN GLOBAL DE LÍMITES - Lee desde appsettings.json
+var maxRequestBodySizeMB = builder.Configuration.GetValue<long>("FileUpload:MaxSizeMB", 500);
+var maxRequestBodySize = maxRequestBodySizeMB * 1024 * 1024;
+
+// Configuración global para IIS
 builder.Services.Configure<IISServerOptions>(options =>
 {
-    options.MaxRequestBodySize = 500 * 1024 * 1024; // 500 MB
+    options.MaxRequestBodySize = maxRequestBodySize;
 });
 
+// Configuración global para formularios
 builder.Services.Configure<FormOptions>(options =>
 {
     options.ValueLengthLimit = int.MaxValue;
-    options.MultipartBodyLengthLimit = 500 * 1024 * 1024; // 500 MB
+    options.MultipartBodyLengthLimit = maxRequestBodySize;
+    options.MultipartHeadersLengthLimit = int.MaxValue;
 });
 
-// AGREGAR ESTO: Aumentar timeouts
+// Configuración global para Kestrel
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.Limits.RequestHeadersTimeout = TimeSpan.FromMinutes(5);
     options.Limits.KeepAliveTimeout = TimeSpan.FromMinutes(5);
-    options.Limits.MaxRequestBodySize = 500L * 1024 * 1024; // 500 MB
+    options.Limits.MaxRequestBodySize = maxRequestBodySize;
 });
 
 builder.Services.AddCors(options =>
@@ -40,12 +46,11 @@ builder.Services.AddCors(options =>
     options.AddPolicy("PermitirFrontend", policy =>
     {
         policy
-            .WithOrigins("http://localhost:5173") // tu frontend
+            .WithOrigins("http://localhost:5173")
             .AllowAnyHeader()
             .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
             .AllowCredentials()
-            .WithExposedHeaders("Content-Disposition"); // Si descarga archivos
-            
+            .WithExposedHeaders("Content-Disposition");
     });
 });
 
@@ -63,10 +68,8 @@ var mongoUri = Environment.GetEnvironmentVariable("MONGO_URI")
 var mongoClient = new MongoClient(mongoUri);
 var mongoDatabase = mongoClient.GetDatabase("APV");
 
-
 builder.Services.AddSingleton<IMongoDatabase>(mongoDatabase);
 
-// --- Configurar el cliente MinIO / S3 ---
 builder.Services.AddSingleton<IAmazonS3>(sp =>
 {
     var cfg = sp.GetRequiredService<IConfiguration>();
@@ -77,8 +80,7 @@ builder.Services.AddSingleton<IAmazonS3>(sp =>
         ServiceURL = section["ServiceUrl"],
         ForcePathStyle = true,
         UseHttp = !bool.Parse(section["UseSSL"] ?? "false"),
-        Timeout = TimeSpan.FromMinutes(10),  // AGREGAR ESTO
-       // ReadWriteTimeout = TimeSpan.FromMinutes(10)  // Y ESTO
+        Timeout = TimeSpan.FromMinutes(10),
     };
 
     return new AmazonS3Client(
@@ -89,14 +91,17 @@ builder.Services.AddSingleton<IAmazonS3>(sp =>
 });
 
 
-builder.Services.AddSingleton<IRepositorio<GameFile, string>, RepositorioJuegos>();
-builder.Services.AddSingleton<IRepositorio<Valoracion, string>, RepositorioValoraciones>();
-
-builder.Services.AddSingleton<IServicioJuegos, ServicioJuegos>();
+builder.Services.AddSingleton<IRepositorioJuegos, RepositorioJuegos>();
+builder.Services.AddSingleton<IRepositorioValoraciones, RepositorioValoraciones>();
 builder.Services.AddScoped<IRepositorioUsuarios, RepositorioUsuarios>();
 
-// Si todavía necesitas la interfaz genérica en otros sitios, mapea a la misma instancia:
-builder.Services.AddSingleton<IRepositorio<Usuario, string>>(sp => sp.GetRequiredService<IRepositorioUsuarios>());
+// Mapear las interfaces genéricas a las específicas
+builder.Services.AddSingleton<IRepositorio<GameFile, string>>(sp => sp.GetRequiredService<IRepositorioJuegos>());
+builder.Services.AddSingleton<IRepositorio<Valoracion, string>>(sp => sp.GetRequiredService<IRepositorioValoraciones>());
+builder.Services.AddScoped<IRepositorio<Usuario, string>>(sp => sp.GetRequiredService<IRepositorioUsuarios>());
+
+builder.Services.AddSingleton<IServicioJuegos, ServicioJuegos>();
+builder.Services.AddSingleton<IServicioValoraciones, ServicioValoraciones>();
 
 // Registra el servicio de usuarios
 builder.Services.AddScoped<IServicioUsuarios, ServicioUsuarios>();

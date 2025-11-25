@@ -15,6 +15,8 @@ namespace Modelo.GameFile
 
     public double Size { get; set; } //En Bytes
 
+    public string ContentType { get; set; } = string.Empty; // Tipo MIME del archivo principal
+
     public string UserId { get; set; } = string.Empty;
 
     public string Version { get; set; } = string.Empty;
@@ -24,13 +26,13 @@ namespace Modelo.GameFile
     [BsonRepresentation(BsonType.String)]
     public List<Categoria> Categorias { get; set; } = new();
 
-    // Nueva: portada (opcional)
+    
     public string CoverImageKey { get; set; } = string.Empty;
 
-    // Nueva: galería de imágenes
+    
     public List<string> GalleryImageKeys { get; set; } = new();
 
-    // Nueva: trailer / video opcional
+    
     public string TrailerVideoKey { get; set; } = string.Empty;
 }
 

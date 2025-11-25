@@ -6,6 +6,7 @@ namespace Repositorio
     public interface IRepositorioUsuarios : IRepositorio<Usuario, string>
     {
         Usuario GetByEmail(string email);
+        Usuario GetByNombre(string nombre);
     }
 
     public class RepositorioUsuarios : IRepositorioUsuarios
@@ -54,10 +55,17 @@ namespace Repositorio
             }
 
             public Usuario GetByEmail(string email)
-    {
-        return usuarios
-            .Find(usuario => usuario.Email == email)
-            .FirstOrDefault();
-    }
+            {
+                return usuarios
+                    .Find(usuario => usuario.Email == email)
+                    .FirstOrDefault();
+            }
+
+            public Usuario GetByNombre(string nombre)
+            {
+                return usuarios
+                    .Find(usuario => usuario.Nombre == nombre)
+                    .FirstOrDefault();
+            }
     }
 }
