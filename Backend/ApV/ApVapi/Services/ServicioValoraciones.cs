@@ -12,7 +12,9 @@ namespace Servicio.Valoraciones
             string comentario);
         
         Valoracion Get(string id);
-        
+        List<Valoracion> GetByVideojuegoId(string videojuegoId);
+        List<Valoracion> GetByUsuarioId(string usuarioId);
+        Task<bool> AccionLike(string valoracionId, string usuarioId);
     }
 
     public class ServicioValoraciones : IServicioValoraciones
@@ -35,6 +37,9 @@ namespace Servicio.Valoraciones
                 VideojuegoId = videojuegoId,
                 Puntuacion = puntuacion,
                 Comentario = comentario,
+                FechaCreacion = DateTime.UtcNow,
+                LikesCount = 0,
+                LikedByUserIds = new List<string>()
             };
 
             var id = _repositorio.Add(valoracion);
@@ -46,6 +51,41 @@ namespace Servicio.Valoraciones
             return _repositorio.GetById(id);
         }
 
+        public List<Valoracion> GetByVideojuegoId(string videojuegoId)
+        {
+            return _repositorio.GetByVideojuegoId(videojuegoId);
+        }
 
+        public List<Valoracion> GetByUsuarioId(string usuarioId)
+        {
+            return _repositorio.GetByUsuarioId(usuarioId);
+        }
+
+        public Task<bool> AccionLike(string valoracionId, string usuarioId)
+        {
+            var valoracion = _repositorio.GetById(valoracionId);
+            if (valoracion == null)
+                throw new ArgumentException("Valoración no encontrada", nameof(valoracionId));
+
+            bool liked;
+            
+            // Si el usuario ya dio like, lo quitamos
+            if (valoracion.LikedByUserIds.Contains(usuarioId))
+            {
+                valoracion.LikedByUserIds.Remove(usuarioId);
+                valoracion.LikesCount--;
+                liked = false;
+            }
+            else
+            {
+                // Si no dio like, lo agregamos
+                valoracion.LikedByUserIds.Add(usuarioId);
+                valoracion.LikesCount++;
+                liked = true;
+            }
+
+            _repositorio.Update(valoracion);
+            return Task.FromResult(liked);
+        }
     }
 }

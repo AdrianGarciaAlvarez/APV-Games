@@ -6,7 +6,11 @@ using Modelo.Usuario;
 using Modelo.GameFile;
 using Dto.subida;
 using Dto.Usuario;
+using Dto.Juegos;
+using Dto.Valoracion;
 using Microsoft.AspNetCore.Authorization;
+using Servicio.Valoraciones;
+using Modelo.Valoracion;
 
 namespace APV.Controladores
 {
@@ -27,7 +31,7 @@ namespace APV.Controladores
         {
             try
             {
-                var response = _servicio.Register(dto);
+                var response = _servicio.Register(dto.Nombre, dto.Email, dto.Password);
                 var cookieOptions = new CookieOptions
                 {
                     HttpOnly = true,
@@ -36,8 +40,7 @@ namespace APV.Controladores
                     Expires = DateTimeOffset.UtcNow.AddDays(7)
                 };
                 Response.Cookies.Append("jwt", response.Token, cookieOptions);
-                return  Ok(response);
-
+                return Ok(response);
             }
             catch (InvalidOperationException ex)
             {
@@ -54,7 +57,7 @@ namespace APV.Controladores
         {
             try
             {
-                var response = _servicio.Login(dto);
+                var response = _servicio.Login(dto.Email, dto.Password);
                 var cookieOptions = new CookieOptions
                 {
                     HttpOnly = true,
@@ -101,6 +104,11 @@ namespace APV.Controladores
 
                 _logger.LogInformation($"Archivo recibido: {dto.Archivo.FileName}, Tamaño: {dto.Archivo.Length} bytes");
 
+                // Tomar el usuario autenticado del token (propietario)
+                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(usuarioId))
+                    return Unauthorized("No se pudo identificar al usuario");
+
                 var categoriasEnum = new List<Categoria>();
                 foreach (var cat in dto.Categorias)
                 {
@@ -114,13 +122,12 @@ namespace APV.Controladores
                     }
                 }
 
-                // Llamada al servicio: se pasa la portada opcional
                 var id = await _servicio.SubirJuego(
                     dto.Archivo.OpenReadStream(),
                     dto.Archivo.FileName,
                     dto.Descripcion,
                     dto.NombreJuego,
-                    dto.NombreUsuario,
+                    usuarioId, // usar el usuario autenticado, no el DTO
                     dto.Version,
                     categoriasEnum,
                     dto.CoverImage
@@ -146,13 +153,23 @@ namespace APV.Controladores
 
         // Endpoint para añadir imágenes de galería 
         [HttpPost("{id}/media/imagenes")]
+        [Authorize]
         public async Task<IActionResult> AddGalleryImages(string id, [FromForm] List<IFormFile> images)
         {
             try
             {
                 if (images == null || images.Count == 0) return BadRequest("No images provided");
-                await _servicio.AddGalleryImages(id, images);
+
+                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(usuarioId))
+                    return Unauthorized("No se pudo identificar al usuario");
+
+                await _servicio.AddGalleryImages(id, images, usuarioId);
                 return NoContent();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
             }
             catch (Exception ex)
             {
@@ -163,13 +180,23 @@ namespace APV.Controladores
 
         // Endpoint para añadir trailer 
         [HttpPost("{id}/media/trailer")]
+        [Authorize]
         public async Task<IActionResult> AddTrailer(string id, [FromForm] IFormFile trailer)
         {
             try
             {
                 if (trailer == null) return BadRequest("No trailer provided");
-                await _servicio.AddTrailer(id, trailer);
+
+                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(usuarioId))
+                    return Unauthorized("No se pudo identificar al usuario");
+
+                await _servicio.AddTrailer(id, trailer, usuarioId);
                 return NoContent();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
             }
             catch (Exception ex)
             {
@@ -194,6 +221,147 @@ namespace APV.Controladores
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al descargar juego");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
+       
+        [HttpPatch("{id}")]
+        [Authorize]
+        public async Task<IActionResult> ActualizarInfoJuego(string id, [FromBody] ActualizarJuegoDto dto)
+        {
+            try
+            {
+                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(usuarioId))
+                    return Unauthorized("No se pudo identificar al usuario");
+
+                await _servicio.UpdateGameInfo(id, dto.GameName, dto.Description, usuarioId);
+                return NoContent();
+            }
+            catch (ArgumentException ex)
+            {
+                return NotFound(new { error = ex.Message });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al actualizar información del juego");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
+        [HttpPut("{id}/archivo")]
+        [Authorize]
+        public async Task<IActionResult> ActualizarArchivoJuego(string id, [FromForm] ActualizarArchivoJuegoDto dto)
+        {
+            try
+            {
+                if (dto?.Archivo == null)
+                    return BadRequest("No se recibió archivo");
+
+                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(usuarioId))
+                    return Unauthorized("No se pudo identificar al usuario");
+
+                await _servicio.UpdateGameFile(id, dto.Archivo, dto.Version, usuarioId);
+                return NoContent();
+            }
+            catch (ArgumentException ex)
+            {
+                return NotFound(new { error = ex.Message });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al actualizar archivo del juego");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+    }
+
+    [Route("api/valoraciones")]
+    [ApiController]
+    public class ControladorValoraciones : ControllerBase
+    {
+        private readonly IServicioValoraciones _servicio;
+
+        public ControladorValoraciones(IServicioValoraciones servicio)
+        {
+            _servicio = servicio;
+        }
+
+        [HttpPost]
+        [Authorize]
+        public async Task<IActionResult> AgregarValoracion([FromBody] AddValoracioDTO dto)
+        {
+            try
+            {
+                // Obtener el usuario autenticado del token
+                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(usuarioId))
+                    return Unauthorized("No se pudo identificar al usuario");
+
+                var id = await _servicio.AddValoracion(usuarioId, dto.VideojuegoId, dto.Puntuacion, dto.Comentario);
+                return CreatedAtRoute("getValoracion", new { id }, new { id });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
+        [HttpGet("{id}", Name = "getValoracion")]
+        public ActionResult<Valoracion> GetValoracion(string id)
+        {
+            var valoracion = _servicio.Get(id);
+            if (valoracion == null) return NotFound();
+            return Ok(valoracion);
+        }
+
+        [HttpGet("juego/{juegoId}")]
+        public ActionResult<List<Valoracion>> GetValoracionesPorJuego(string juegoId)
+        {
+            var valoraciones = _servicio.GetByVideojuegoId(juegoId);
+            return Ok(valoraciones);
+        }
+
+        [HttpPost("{valoracionId}/like")]
+        [Authorize]
+        public async Task<IActionResult> AddORREmoveLike(string valoracionId)
+        {
+            try
+            {
+               
+                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(usuarioId))
+                    return Unauthorized("No se pudo identificar al usuario");
+
+                var liked = await _servicio.AccionLike(valoracionId, usuarioId);
+                var valoracion = _servicio.Get(valoracionId);
+
+                return Ok(new ToggleLikeResponseDto
+                {
+                    Liked = liked,
+                    LikesCount = valoracion.LikesCount
+                });
+            }
+            catch (ArgumentException ex)
+            {
+                return NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex)
+            {
                 return StatusCode(500, new { error = ex.Message });
             }
         }

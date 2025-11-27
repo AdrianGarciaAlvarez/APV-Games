@@ -9,7 +9,7 @@ namespace Servicio.Juegos
 {
     public interface IServicioJuegos
     {
-        public Task<string> SubirJuego(
+        Task<string> SubirJuego(
             Stream archivoStream,
             string fileName,
             string descripcion,
@@ -19,14 +19,14 @@ namespace Servicio.Juegos
             List<Categoria> categorias,
             IFormFile? coverImage = null);
 
-        Task AddGalleryImages(string gameId, List<IFormFile> images);
-        Task AddTrailer(string gameId, IFormFile trailer);
+        Task AddGalleryImages(string gameId, List<IFormFile> images, string currentUserId);
+        Task AddTrailer(string gameId, IFormFile trailer, string currentUserId);
         Task<(Stream stream, string fileName, string contentType)> DescargarJuego(string gameId);
 
-        void Update(GameFile juego);
+        Task UpdateGameInfo(string gameId, string? gameName, string? description, string currentUserId);
+        Task UpdateGameFile(string gameId, IFormFile archivo, string version, string currentUserId);
 
         GameFile Get(string id);
-
         void Remove(string id);
     }
 
@@ -106,12 +106,14 @@ namespace Servicio.Juegos
             return _repositorio.Add(gameFile);
         }
 
-        public async Task AddGalleryImages(string gameId, List<IFormFile> images)
+        public async Task AddGalleryImages(string gameId, List<IFormFile> images, string currentUserId)
         {
             if (images == null || images.Count == 0) return;
 
             var game = _repositorio.GetById(gameId);
             if (game == null) throw new ArgumentException("Juego no encontrado", nameof(gameId));
+            if (!string.Equals(game.UserId, currentUserId, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException("No eres el propietario del juego");
 
             using var transferUtility = new TransferUtility(_s3Client);
 
@@ -126,12 +128,14 @@ namespace Servicio.Juegos
             _repositorio.Update(game);
         }
 
-        public async Task AddTrailer(string gameId, IFormFile trailer)
+        public async Task AddTrailer(string gameId, IFormFile trailer, string currentUserId)
         {
             if (trailer == null) throw new ArgumentNullException(nameof(trailer));
 
             var game = _repositorio.GetById(gameId);
             if (game == null) throw new ArgumentException("Juego no encontrado", nameof(gameId));
+            if (!string.Equals(game.UserId, currentUserId, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException("No eres el propietario del juego");
 
             using var transferUtility = new TransferUtility(_s3Client);
 
@@ -157,9 +161,56 @@ namespace Servicio.Juegos
             return (response.ResponseStream, fileName, contentType);
         }
 
-        public void Update(GameFile juego)
+        public async Task UpdateGameInfo(string gameId, string? gameName, string? description, string currentUserId)
         {
-            _repositorio.Update(juego);
+            var game = _repositorio.GetById(gameId);
+            if (game == null) throw new ArgumentException("Juego no encontrado", nameof(gameId));
+            if (!string.Equals(game.UserId, currentUserId, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException("No eres el propietario del juego");
+
+            if (!string.IsNullOrWhiteSpace(gameName))
+                game.GameName = gameName;
+
+            if (!string.IsNullOrWhiteSpace(description))
+                game.Description = description;
+
+            _repositorio.Update(game);
+        }
+
+        public async Task UpdateGameFile(string gameId, IFormFile archivo, string version, string currentUserId)
+        {
+            var game = _repositorio.GetById(gameId);
+            if (game == null) throw new ArgumentException("Juego no encontrado", nameof(gameId));
+            if (!string.Equals(game.UserId, currentUserId, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException("No eres el propietario del juego");
+
+            if (archivo == null) throw new ArgumentNullException(nameof(archivo));
+            if (string.IsNullOrWhiteSpace(version)) throw new ArgumentException("Versión requerida", nameof(version));
+
+            using var transferUtility = new TransferUtility(_s3Client);
+
+            await _s3Client.DeleteObjectAsync(_bucket, game.StorageKey);
+
+            var newKey = $"games/{game.GameName}/{game.UserId}/{Guid.NewGuid()}_{archivo.FileName}";
+            using var stream = archivo.OpenReadStream();
+            await transferUtility.UploadAsync(stream, _bucket, newKey);
+
+            var extension = Path.GetExtension(archivo.FileName).ToLowerInvariant();
+            var contentType = extension switch
+            {
+                ".zip" => "application/zip",
+                ".rar" => "application/x-rar-compressed",
+                ".7z" => "application/x-7z-compressed",
+                ".exe" => "application/x-msdownload",
+                _ => "application/octet-stream"
+            };
+
+            game.StorageKey = newKey;
+            game.Size = archivo.Length;
+            game.ContentType = contentType;
+            game.Version = version;
+
+            _repositorio.Update(game);
         }
 
         public GameFile Get(string id)

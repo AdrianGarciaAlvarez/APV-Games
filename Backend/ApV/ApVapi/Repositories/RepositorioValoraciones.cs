@@ -5,7 +5,8 @@ namespace Repositorio
 {
     public interface IRepositorioValoraciones : IRepositorio<Valoracion, string>
     {
-        
+        List<Valoracion> GetByVideojuegoId(string videojuegoId);
+        List<Valoracion> GetByUsuarioId(string usuarioId);
     }
 
     public class RepositorioValoraciones : IRepositorioValoraciones
@@ -49,6 +50,20 @@ namespace Repositorio
         {
             var todas = valoraciones.Find(_ => true).ToList();
             return todas.Select(p => p.Id).ToList();
+        }
+
+        public List<Valoracion> GetByVideojuegoId(string videojuegoId)
+        {
+            return valoraciones
+                .Find(v => v.VideojuegoId == videojuegoId)
+                .ToList();
+        }
+
+        public List<Valoracion> GetByUsuarioId(string usuarioId)
+        {
+            return valoraciones
+                .Find(v => v.UsuarioId == usuarioId)
+                .ToList();
         }
     }
 }

@@ -11,8 +11,8 @@ namespace Servicio.Usuarios
 {
     public interface IServicioUsuarios
     {
-        AuthResponseDto Register(RegisterDto dto);
-        AuthResponseDto Login(LoginDto dto);
+        AuthResponseDto Register(string nombre, string email, string password);
+        AuthResponseDto Login(string email, string password);
         Usuario Get(string id);
         void UpdatePassword(string id, string newPassword);
     }
@@ -29,21 +29,22 @@ namespace Servicio.Usuarios
             this.configuration = configuration;
         }
 
-        public AuthResponseDto Register(RegisterDto dto)
+        public AuthResponseDto Register(string nombre, string email, string password)
         {
-            
-            var usuarioExistente = repositorio.GetByEmail(dto.Email);
+            var usuarioExistente = repositorio.GetByEmail(email);
             if (usuarioExistente != null)
                 throw new InvalidOperationException("El correo ya está registrado");
-            usuarioExistente = repositorio.GetByNombre(dto.Nombre);
-             if (usuarioExistente != null)
+            
+            usuarioExistente = repositorio.GetByNombre(nombre);
+            if (usuarioExistente != null)
                 throw new InvalidOperationException("El nombre de usuario ya está registrado");
+            
             var usuario = new Usuario
             {
-                Nombre = dto.Nombre,
-                Email = dto.Email
+                Nombre = nombre,
+                Email = email
             };
-            usuario.PasswordHash = hasher.HashPassword(usuario, dto.Password);
+            usuario.PasswordHash = hasher.HashPassword(usuario, password);
             
             var id = repositorio.Add(usuario);
             usuario.Id = id;
@@ -59,13 +60,13 @@ namespace Servicio.Usuarios
             };
         }
 
-        public AuthResponseDto Login(LoginDto dto)
+        public AuthResponseDto Login(string email, string password)
         {
-            var usuario = repositorio.GetByEmail(dto.Email);
+            var usuario = repositorio.GetByEmail(email);
             if (usuario == null)
                 throw new UnauthorizedAccessException("Credenciales inválidas");
 
-            var result = hasher.VerifyHashedPassword(usuario, usuario.PasswordHash, dto.Password);
+            var result = hasher.VerifyHashedPassword(usuario, usuario.PasswordHash, password);
             if (result == PasswordVerificationResult.Failed)
                 throw new UnauthorizedAccessException("Credenciales inválidas");
 
@@ -79,6 +80,7 @@ namespace Servicio.Usuarios
                 Email = usuario.Email
             };
         }
+        
         private string GenerateJwtToken(Usuario usuario)
         {
             var key = configuration["Jwt:Key"];

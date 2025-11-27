@@ -1,6 +1,6 @@
-using System.ComponentModel.DataAnnotations;
+
 using Modelo.GameFile;
-using Microsoft.AspNetCore.Http;
+
 
 namespace Dto.subida
 {
@@ -13,8 +13,6 @@ namespace Dto.subida
     public IFormFile? CoverImage { get; set; }
 
     public string NombreJuego { get; set; } = string.Empty;
-
-    public string NombreUsuario { get; set; } = string.Empty;
 
     public string Version { get; set; } = string.Empty;
 
