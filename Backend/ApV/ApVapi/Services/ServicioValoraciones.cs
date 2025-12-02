@@ -15,6 +15,8 @@ namespace Servicio.Valoraciones
         List<Valoracion> GetByVideojuegoId(string videojuegoId);
         List<Valoracion> GetByUsuarioId(string usuarioId);
         Task<bool> AccionLike(string valoracionId, string usuarioId);
+        Task DeleteValoracion(string valoracionId, string currentUserId);
+        double GetPuntuacionMedia(string videojuegoId);
     }
 
     public class ServicioValoraciones : IServicioValoraciones
@@ -86,6 +88,25 @@ namespace Servicio.Valoraciones
 
             _repositorio.Update(valoracion);
             return Task.FromResult(liked);
+        }
+
+        public Task DeleteValoracion(string valoracionId, string currentUserId)
+        {
+            var valoracion = _repositorio.GetById(valoracionId);
+            if (valoracion == null)
+                throw new ArgumentException("Valoración no encontrada", nameof(valoracionId));
+
+           
+            if (!string.Equals(valoracion.UsuarioId, currentUserId, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException("No eres el propietario de esta valoración");
+
+            _repositorio.Delete(valoracion);
+            return Task.CompletedTask;
+        }
+
+        public double GetPuntuacionMedia(string videojuegoId)
+        {
+            return _repositorio.GetPuntuacionMediaByVideojuegoId(videojuegoId);
         }
     }
 }

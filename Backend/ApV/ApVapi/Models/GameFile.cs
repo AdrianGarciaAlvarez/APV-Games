@@ -34,6 +34,8 @@ namespace Modelo.GameFile
 
     
     public string TrailerVideoKey { get; set; } = string.Empty;
+
+    public int NumeroDescargas { get; set; } = 0;
 }
 
     public enum Categoria

@@ -1,0 +1,99 @@
+import { useState, useRef, useEffect } from 'react'
+import { useAuth } from '../../contex/AuthContext'
+import { useNavigate } from 'react-router-dom'
+
+function CabeceraUsuario() {
+  const navigate = useNavigate()
+  const { setUsuario } = useAuth()
+  const [menuAbierto, setMenuAbierto] = useState(false)
+  const menuRef = useRef(null)
+
+  const handleLogout = () => {
+    setUsuario(null)
+    localStorage.removeItem('usuario')
+    navigate('/')
+  }
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setMenuAbierto(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  return (
+    <header className="bg-gray-800 shadow-lg">
+      <div className="container mx-auto px-4 py-4 flex justify-between items-center">
+        <h1 
+          className="text-2xl font-bold text-white cursor-pointer hover:text-gray-300 transition-colors"
+          onClick={() => navigate('/')}
+        >
+          APV Games
+        </h1>
+        
+        <div className="flex gap-4 items-center">
+          <button
+            onClick={() => navigate('/buscador')}
+            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            Buscar
+          </button>
+          <button
+            onClick={() => navigate('/mis-juegos')}
+            className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
+          >
+            Mis Juegos
+          </button>
+          <button
+            onClick={() => navigate('/subida')}
+            className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
+          >
+            Subir Juego
+          </button>
+          
+          
+          <div className="relative" ref={menuRef}>
+            <button
+              onClick={() => setMenuAbierto(!menuAbierto)}
+              className="w-10 h-10 rounded-full overflow-hidden border-2 border-gray-600 hover:border-gray-400 transition-colors"
+            >
+              <img 
+                src="https://upload.wikimedia.org/wikipedia/commons/a/a7/React-icon.svg" 
+                alt="Usuario"
+                className="w-full h-full object-cover bg-gray-700"
+              />
+            </button>
+
+            {menuAbierto && (
+              <div className="absolute right-0 mt-2 w-48 bg-gray-700 rounded-lg shadow-xl py-2 z-50">
+                <button
+                  onClick={() => {
+                    setMenuAbierto(false)
+                    navigate('/ajustes')
+                  }}
+                  className="w-full text-left px-4 py-2 text-white hover:bg-gray-600 transition-colors"
+                >
+                  Ajustes de cuenta
+                </button>
+                <button
+                  onClick={() => {
+                    setMenuAbierto(false)
+                    handleLogout()
+                  }}
+                  className="w-full text-left px-4 py-2 text-white hover:bg-gray-600 transition-colors"
+                >
+                  Cerrar sesión
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </header>
+  )
+}
+
+export default CabeceraUsuario

@@ -1,50 +1,46 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import './App.css'
-import SubidaJuego from './SubidaJuego'
+import { useState, useEffect } from 'react'
+import { useAuth } from './contex/AuthContext'
+import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
+import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
+import ListaJuegosPopulares from './components/Juegos/ListaJuegosPopulares'
 
 function App() {
-  const [view, setView] = useState('home')
-  const navigate = useNavigate()
+  const { usuario } = useAuth()
+  const [juegosPopulares, setJuegosPopulares] = useState([])
+
+  useEffect(() => {
+    fetch('http://localhost:5261/api/juegos/populares', {
+      method: 'GET',
+      credentials: 'include',
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        setJuegosPopulares(data)
+      })
+      .catch((err) => {
+        console.error('Error al obtener juegos populares:', err)
+        setJuegosPopulares([])
+      })
+  }, [])
 
   return (
-    <>
-      {view === 'home' ? (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '20px',
-            height: '100vh',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}
-        >
-          <button
-            onClick={() => navigate('/login')}
-            style={{ padding: '12px 24px', fontSize: 18 }}
-          >
-            Ir a Login
-          </button>
+    <div className="min-h-screen bg-gray-900">
+      {/* Cabecera dinámica según autenticación */}
+      {usuario ? <CabeceraUsuario /> : <CabeceraInvitado />}
 
-          <button
-            onClick={() => navigate('/register')}
-            style={{ padding: '12px 24px', fontSize: 18 }}
-          >
-            Ir a Register
-          </button>
+      {/* Contenido principal */}
+      <main className="container mx-auto px-4 py-8">
+        <h2 className="text-3xl font-bold text-white mb-6">Juegos Populares</h2>
 
-          <button
-            onClick={() => setView('subida')}
-            style={{ padding: '12px 24px', fontSize: 18 }}
-          >
-            Ir a Subida de juego
-          </button>
-        </div>
-      ) : (
-        <SubidaJuego onBack={() => setView('home')} />
-      )}
-    </>
+        {juegosPopulares.length > 0 ? (
+          <ListaJuegosPopulares lista={juegosPopulares} />
+        ) : (
+          <p className="text-gray-400 text-center mt-10">
+            No hay juegos populares disponibles en este momento.
+          </p>
+        )}
+      </main>
+    </div>
   )
 }
 

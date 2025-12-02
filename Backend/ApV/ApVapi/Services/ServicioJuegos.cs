@@ -2,8 +2,6 @@ using Modelo.GameFile;
 using Repositorio;
 using Amazon.S3;
 using Amazon.S3.Transfer;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Configuration;
 
 namespace Servicio.Juegos
 {
@@ -28,17 +26,22 @@ namespace Servicio.Juegos
 
         GameFile Get(string id);
         void Remove(string id);
+        List<GameFile> GetTop5MasDescargados();
+        List<GameFile> MisJuegos(string userId);
     }
 
     public class ServicioJuegos : IServicioJuegos
     {
-        private IRepositorio<GameFile, string> _repositorio;
+        private IRepositorioJuegos _repositorio;
         private IAmazonS3 _s3Client;
         private string _bucket = string.Empty;
         private string _defaultCoverKey = "defaults/cover.png";
         private IConfiguration _cfg;
 
-        public ServicioJuegos(IRepositorio<GameFile, string> repositorio, IAmazonS3 s3Client, IConfiguration cfg)
+        public ServicioJuegos(
+            IRepositorioJuegos repositorio, 
+            IAmazonS3 s3Client, 
+            IConfiguration cfg)
         {
             _repositorio = repositorio;
             _s3Client = s3Client;
@@ -86,7 +89,8 @@ namespace Servicio.Juegos
                 Version = version,
                 FechaCreacion = DateTime.UtcNow,
                 Categorias = categorias,
-                Description = descripcion
+                Description = descripcion,
+                NumeroDescargas = 0 // Inicializar en 0
             };
 
             // Portada: si se envía, subirla; si no, usar portada por defecto
@@ -158,10 +162,14 @@ namespace Servicio.Juegos
             var fileName = $"{game.GameName}_v{game.Version}{extension}";
             var contentType = game.ContentType;
 
+            
+            game.NumeroDescargas++;
+            _repositorio.Update(game);
+
             return (response.ResponseStream, fileName, contentType);
         }
 
-        public async Task UpdateGameInfo(string gameId, string? gameName, string? description, string currentUserId)
+        public  Task UpdateGameInfo(string gameId, string? gameName, string? description, string currentUserId)
         {
             var game = _repositorio.GetById(gameId);
             if (game == null) throw new ArgumentException("Juego no encontrado", nameof(gameId));
@@ -175,6 +183,8 @@ namespace Servicio.Juegos
                 game.Description = description;
 
             _repositorio.Update(game);
+            
+            return Task.CompletedTask;
         }
 
         public async Task UpdateGameFile(string gameId, IFormFile archivo, string version, string currentUserId)
@@ -222,6 +232,16 @@ namespace Servicio.Juegos
         {
             GameFile juego = _repositorio.GetById(id);
             _repositorio.Delete(juego);
+        }
+
+        public List<GameFile> GetTop5MasDescargados()
+        {
+            return _repositorio.GetTopDownloaded(5);
+        }
+
+        public List<GameFile> MisJuegos(string userId)
+        {
+            return _repositorio.GetByUserId(userId);
         }
     }
 }

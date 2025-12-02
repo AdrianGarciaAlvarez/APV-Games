@@ -5,7 +5,8 @@ namespace Repositorio
 {
     public interface IRepositorioJuegos : IRepositorio<GameFile, string>
     {
-        
+        List<GameFile> GetTopDownloaded(int cantidad);
+        List<GameFile> GetByUserId(string userId);
     }
 
     public class RepositorioJuegos : IRepositorioJuegos
@@ -49,6 +50,22 @@ namespace Repositorio
         {
             var todas = juegos.Find(_ => true).ToList();
             return todas.Select(p => p.Id).ToList();
+        }
+
+        public List<GameFile> GetTopDownloaded(int cantidad)
+        {
+            return juegos
+                .Find(_ => true)
+                .SortByDescending(j => j.NumeroDescargas)
+                .Limit(cantidad)
+                .ToList();
+        }
+
+        public List<GameFile> GetByUserId(string userId)
+        {
+            return juegos
+                .Find(juego => juego.UserId == userId)
+                .ToList();
         }
     }
 }

@@ -7,6 +7,7 @@ namespace Repositorio
     {
         List<Valoracion> GetByVideojuegoId(string videojuegoId);
         List<Valoracion> GetByUsuarioId(string usuarioId);
+        double GetPuntuacionMediaByVideojuegoId(string videojuegoId);
     }
 
     public class RepositorioValoraciones : IRepositorioValoraciones
@@ -64,6 +65,18 @@ namespace Repositorio
             return valoraciones
                 .Find(v => v.UsuarioId == usuarioId)
                 .ToList();
+        }
+
+        public double GetPuntuacionMediaByVideojuegoId(string videojuegoId)
+        {
+            var valoracionesJuego = valoraciones
+                .Find(v => v.VideojuegoId == videojuegoId)
+                .ToList();
+
+            if (valoracionesJuego.Count == 0)
+                return 0.0;
+
+            return valoracionesJuego.Average(v => v.Puntuacion);
         }
     }
 }

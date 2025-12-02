@@ -100,10 +100,9 @@ builder.Services.AddSingleton<IRepositorio<GameFile, string>>(sp => sp.GetRequir
 builder.Services.AddSingleton<IRepositorio<Valoracion, string>>(sp => sp.GetRequiredService<IRepositorioValoraciones>());
 builder.Services.AddScoped<IRepositorio<Usuario, string>>(sp => sp.GetRequiredService<IRepositorioUsuarios>());
 
-builder.Services.AddSingleton<IServicioJuegos, ServicioJuegos>();
+// Servicios (orden correcto para inyección de dependencias)
 builder.Services.AddSingleton<IServicioValoraciones, ServicioValoraciones>();
-
-// Registra el servicio de usuarios
+builder.Services.AddSingleton<IServicioJuegos, ServicioJuegos>();
 builder.Services.AddScoped<IServicioUsuarios, ServicioUsuarios>();
 
 // Añadir configuración de autenticación JWT

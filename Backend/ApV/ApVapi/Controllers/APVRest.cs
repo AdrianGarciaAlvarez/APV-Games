@@ -78,17 +78,29 @@ namespace APV.Controladores
             }
         }
         
+        [HttpPost("logout")]
+        [Authorize]
+        public IActionResult Logout()
+        {
+            Response.Cookies.Delete("jwt");
+            return NoContent();
+        }
     }
     [Route("api/juegos")]
     [ApiController]
     public class ControladorJuegos : ControllerBase
     {
         private readonly IServicioJuegos _servicio;
+        private readonly IServicioValoraciones _servicioValoraciones;
         private readonly ILogger<ControladorJuegos> _logger;
 
-        public ControladorJuegos(IServicioJuegos servicio, ILogger<ControladorJuegos> logger)
+        public ControladorJuegos(
+            IServicioJuegos servicio, 
+            IServicioValoraciones servicioValoraciones,
+            ILogger<ControladorJuegos> logger)
         {
             _servicio = servicio;
+            _servicioValoraciones = servicioValoraciones;
             _logger = logger;
         }  
 
@@ -104,7 +116,7 @@ namespace APV.Controladores
 
                 _logger.LogInformation($"Archivo recibido: {dto.Archivo.FileName}, Tamaño: {dto.Archivo.Length} bytes");
 
-                // Tomar el usuario autenticado del token (propietario)
+                
                 var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
                 if (string.IsNullOrEmpty(usuarioId))
                     return Unauthorized("No se pudo identificar al usuario");
@@ -127,7 +139,7 @@ namespace APV.Controladores
                     dto.Archivo.FileName,
                     dto.Descripcion,
                     dto.NombreJuego,
-                    usuarioId, // usar el usuario autenticado, no el DTO
+                    usuarioId, 
                     dto.Version,
                     categoriasEnum,
                     dto.CoverImage
@@ -142,16 +154,34 @@ namespace APV.Controladores
             }
         }
 
-        // Obtener juego (añadir ruta para CreatedAtRoute)
+        
         [HttpGet("{id}", Name = "getJuego")]
-        public ActionResult<GameFile> GetJuego(string id)
+        public ActionResult<JuegoCompletoDto> GetJuego(string id)
         {
             var juego = _servicio.Get(id);
             if (juego == null) return NotFound();
-            return Ok(juego);
+            
+            var juegoDto = new JuegoCompletoDto
+            {
+                Id = juego.Id,
+                GameName = juego.GameName,
+                Description = juego.Description,
+                Size = juego.Size,
+                UserId = juego.UserId,
+                Version = juego.Version,
+                FechaCreacion = juego.FechaCreacion,
+                Categorias = juego.Categorias.Select(c => c.ToString()).ToList(),
+                CoverImageKey = juego.CoverImageKey,
+                GalleryImageKeys = juego.GalleryImageKeys,
+                TrailerVideoKey = juego.TrailerVideoKey,
+                NumeroDescargas = juego.NumeroDescargas,
+                ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(juego.Id), 2)
+            };
+            
+            return Ok(juegoDto);
         }
 
-        // Endpoint para añadir imágenes de galería 
+       
         [HttpPost("{id}/media/imagenes")]
         [Authorize]
         public async Task<IActionResult> AddGalleryImages(string id, [FromForm] List<IFormFile> images)
@@ -178,7 +208,7 @@ namespace APV.Controladores
             }
         }
 
-        // Endpoint para añadir trailer 
+         
         [HttpPost("{id}/media/trailer")]
         [Authorize]
         public async Task<IActionResult> AddTrailer(string id, [FromForm] IFormFile trailer)
@@ -284,6 +314,62 @@ namespace APV.Controladores
                 return StatusCode(500, new { error = ex.Message });
             }
         }
+
+        [HttpGet("populares")]
+        public ActionResult<List<JuegoDto>> GetJuegosPopulares()
+        {
+            try
+            {
+                var juegos = _servicio.GetTop5MasDescargados();
+                
+                var juegosDto = juegos.Select(j => new JuegoDto
+                {
+                    Id = j.Id,
+                    GameName = j.GameName,
+                    NumeroDescargas = j.NumeroDescargas,
+                    ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2)
+                }).ToList();
+
+                return Ok(juegosDto);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al obtener juegos populares");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
+        [HttpGet("mis-juegos/{userId}")]
+        [Authorize]
+        public ActionResult<List<JuegoDto>> GetMisJuegos(string userId)
+        {
+            try
+            {
+                var usuarioIdToken = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(usuarioIdToken))
+                    return Unauthorized("No se pudo identificar al usuario");
+
+                if (!string.Equals(userId, usuarioIdToken, StringComparison.Ordinal))
+                    return Forbid();
+
+                var juegos = _servicio.MisJuegos(userId);
+                
+                var juegosDto = juegos.Select(j => new JuegoDto
+                {
+                    Id = j.Id,
+                    GameName = j.GameName,
+                    NumeroDescargas = j.NumeroDescargas,
+                    ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2)
+                }).ToList();
+
+                return Ok(juegosDto);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al obtener mis juegos");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
     }
 
     [Route("api/valoraciones")]
@@ -303,7 +389,7 @@ namespace APV.Controladores
         {
             try
             {
-                // Obtener el usuario autenticado del token
+                
                 var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
                 if (string.IsNullOrEmpty(usuarioId))
                     return Unauthorized("No se pudo identificar al usuario");
@@ -336,9 +422,22 @@ namespace APV.Controladores
             return Ok(valoraciones);
         }
 
+        [HttpGet("juego/{juegoId}/puntuacion-media")]
+        public ActionResult<PuntuacionMediaDto> GetPuntuacionMedia(string juegoId)
+        {
+            var puntuacionMedia = _servicio.GetPuntuacionMedia(juegoId);
+            var totalValoraciones = _servicio.GetByVideojuegoId(juegoId).Count;
+
+            return Ok(new PuntuacionMediaDto
+            {
+                PuntuacionMedia = Math.Round(puntuacionMedia, 2), 
+                TotalValoraciones = totalValoraciones
+            });
+        }
+
         [HttpPost("{valoracionId}/like")]
         [Authorize]
-        public async Task<IActionResult> AddORREmoveLike(string valoracionId)
+        public async Task<IActionResult> AddOrRemoveLike(string valoracionId)
         {
             try
             {
@@ -350,7 +449,7 @@ namespace APV.Controladores
                 var liked = await _servicio.AccionLike(valoracionId, usuarioId);
                 var valoracion = _servicio.Get(valoracionId);
 
-                return Ok(new ToggleLikeResponseDto
+                return Ok(new AccionLikeResponseDto
                 {
                     Liked = liked,
                     LikesCount = valoracion.LikesCount
@@ -359,6 +458,34 @@ namespace APV.Controladores
             catch (ArgumentException ex)
             {
                 return NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
+        [HttpDelete("{id}")]
+        [Authorize]
+        public async Task<IActionResult> EliminarValoracion(string id)
+        {
+            try
+            {
+                
+                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(usuarioId))
+                    return Unauthorized("No se pudo identificar al usuario");
+
+                await _servicio.DeleteValoracion(id, usuarioId);
+                return NoContent();
+            }
+            catch (ArgumentException ex)
+            {
+                return NotFound(new { error = ex.Message });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
             }
             catch (Exception ex)
             {
