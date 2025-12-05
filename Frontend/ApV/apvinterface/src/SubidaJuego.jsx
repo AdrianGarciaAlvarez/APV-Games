@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from './contex/AuthContext'
+import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
 import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
 
 export default function SubidaJuego() {
@@ -11,12 +12,15 @@ export default function SubidaJuego() {
     nombreJuego: '',
     descripcion: '',
     version: '',
-    categorias: []
+    categorias: [],
+    coverImage: null
   })
+  const [previewImage, setPreviewImage] = useState(null)
   const [status, setStatus] = useState(null)
   const [progreso, setProgreso] = useState(0)
   const [subiendo, setSubiendo] = useState(false)
   const fakeTimer = useRef(null)
+  const imageInputRef = useRef(null)
 
   const categoriasDisponibles = ['Accion', 'Terror', 'Aventura']
 
@@ -29,10 +33,59 @@ export default function SubidaJuego() {
   }
 
   const manejarArquivo = (e) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      const extension = file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
+      const extensionesPermitidas = ['.zip', '.rar', '.7z', '.exe', '.apk']
+      
+      if (!extensionesPermitidas.includes(extension)) {
+        setStatus({ 
+          ok: false, 
+          msg: `Tipo de archivo no permitido. Solo se aceptan: ${extensionesPermitidas.join(', ')}` 
+        })
+        e.target.value = '' 
+        return
+      }
+
+      setFormulario((prev) => ({
+        ...prev,
+        archivo: file,
+      }))
+      setStatus(null) // Limpiar mensaje de error previo
+    }
+  }
+
+  const manejarImagenPortada = (e) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        setStatus({ ok: false, msg: 'Por favor selecciona un archivo de imagen válido' })
+        return
+      }
+
+      setFormulario((prev) => ({
+        ...prev,
+        coverImage: file,
+      }))
+
+      // Crear preview
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        setPreviewImage(reader.result)
+      }
+      reader.readAsDataURL(file)
+    }
+  }
+
+  const eliminarImagenPortada = () => {
     setFormulario((prev) => ({
       ...prev,
-      archivo: e.target.files?.[0] ?? null,
+      coverImage: null,
     }))
+    setPreviewImage(null)
+    if (imageInputRef.current) {
+      imageInputRef.current.value = ''
+    }
   }
 
   const manejarCategorias = (e) => {
@@ -67,6 +120,11 @@ export default function SubidaJuego() {
     formData.append('Descripcion', formulario.descripcion)
     formData.append('Version', formulario.version)
     formulario.categorias.forEach(cat => formData.append('Categorias', cat))
+    
+    // Agregar imagen de portada si existe
+    if (formulario.coverImage) {
+      formData.append('CoverImage', formulario.coverImage, formulario.coverImage.name)
+    }
 
     try {
       setStatus({ ok: null, msg: 'Enviando...' })
@@ -112,8 +170,10 @@ export default function SubidaJuego() {
               nombreJuego: '',
               descripcion: '',
               version: '',
-              categorias: []
+              categorias: [],
+              coverImage: null
             })
+            setPreviewImage(null)
             setTimeout(() => {
               navigate('/')
             }, 700)
@@ -150,7 +210,8 @@ export default function SubidaJuego() {
 
   return (
     <div className="min-h-screen bg-gray-900">
-      <CabeceraUsuario />
+      
+      {usuario ? <CabeceraUsuario /> : <CabeceraInvitado />}
       
       <main className="container mx-auto px-4 py-8">
         <div className="max-w-2xl mx-auto bg-gray-800 rounded-lg shadow-xl p-8">
@@ -158,14 +219,43 @@ export default function SubidaJuego() {
           
           <form onSubmit={manejarEnvio} className="space-y-6">
             <div>
-              <label className="block text-gray-300 mb-2">Archivo (zip/rar/otros)</label>
+              <label className="block text-gray-300 mb-2">Archivo del juego (zip/rar/7z/exe/apk)</label>
               <input 
                 type="file" 
-                accept="*" 
+                accept=".zip,.rar,.7z,.exe,.apk" 
                 onChange={manejarArquivo} 
                 required 
                 className="w-full px-4 py-2 bg-gray-700 text-white rounded-lg border border-gray-600 focus:outline-none focus:border-blue-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white hover:file:bg-blue-700"
               />
+            </div>
+
+            <div>
+              <label className="block text-gray-300 mb-2">Imagen de portada (opcional)</label>
+              <input 
+                ref={imageInputRef}
+                type="file" 
+                accept="image/*" 
+                onChange={manejarImagenPortada} 
+                className="w-full px-4 py-2 bg-gray-700 text-white rounded-lg border border-gray-600 focus:outline-none focus:border-blue-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-purple-600 file:text-white hover:file:bg-purple-700"
+              />
+              {previewImage && (
+                <div className="mt-4 relative">
+                  <img 
+                    src={previewImage} 
+                    alt="Preview de portada" 
+                    className="w-full max-h-64 object-cover rounded-lg border-2 border-gray-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={eliminarImagenPortada}
+                    className="absolute top-2 right-2 bg-red-600 text-white p-2 rounded-full hover:bg-red-700 transition-colors"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                      <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                    </svg>
+                  </button>
+                </div>
+              )}
             </div>
 
             <div>

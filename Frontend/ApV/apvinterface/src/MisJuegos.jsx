@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from './contex/AuthContext'
 import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
-import ListaJuegosPopulares from './components/Juegos/ListaJuegosPopulares'
+import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
+import ListaJuegosPopulares from './components/Juegos/ListaJuegos'
 
 export default function MisJuegos() {
   const { usuario } = useAuth()
@@ -11,14 +12,14 @@ export default function MisJuegos() {
 
   useEffect(() => {
     const cargarMisJuegos = async () => {
-      if (!usuario?.id) {
+      if (!usuario?.userId) {
         setError('Usuario no autenticado')
         setLoading(false)
         return
       }
 
       try {
-        const response = await fetch(`http://localhost:5261/api/juegos/mis-juegos/${usuario.id}`, {
+        const response = await fetch(`http://localhost:5261/api/juegos/mis-juegos/${usuario.userId}`, {
           method: 'GET',
           credentials: 'include',
         })
@@ -42,7 +43,7 @@ export default function MisJuegos() {
 
   return (
     <div className="min-h-screen bg-gray-900">
-      <CabeceraUsuario />
+      {usuario ? <CabeceraUsuario /> : <CabeceraInvitado />}
       
       <main className="container mx-auto px-4 py-8">
         <h2 className="text-3xl font-bold text-white mb-6">Mis Juegos</h2>

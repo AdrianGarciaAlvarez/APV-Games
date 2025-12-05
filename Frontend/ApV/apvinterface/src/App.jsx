@@ -2,11 +2,11 @@ import { useState, useEffect } from 'react'
 import { useAuth } from './contex/AuthContext'
 import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
 import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
-import ListaJuegosPopulares from './components/Juegos/ListaJuegosPopulares'
+import ListaJuegos from './components/Juegos/ListaJuegos'
 
 function App() {
   const { usuario } = useAuth()
-  const [juegosPopulares, setJuegosPopulares] = useState([])
+  const [juegos, setJuegos] = useState([])
 
   useEffect(() => {
     fetch('http://localhost:5261/api/juegos/populares', {
@@ -15,28 +15,26 @@ function App() {
     })
       .then((res) => res.json())
       .then((data) => {
-        setJuegosPopulares(data)
+        setJuegos(data)
       })
       .catch((err) => {
-        console.error('Error al obtener juegos populares:', err)
-        setJuegosPopulares([])
+        console.error('Error al obtener juegos:', err)
+        setJuegos([])
       })
   }, [])
 
   return (
     <div className="min-h-screen bg-gray-900">
-      {/* Cabecera dinámica según autenticación */}
       {usuario ? <CabeceraUsuario /> : <CabeceraInvitado />}
 
-      {/* Contenido principal */}
       <main className="container mx-auto px-4 py-8">
-        <h2 className="text-3xl font-bold text-white mb-6">Juegos Populares</h2>
+        <h2 className="text-3xl font-bold text-white mb-6">Juegos</h2>
 
-        {juegosPopulares.length > 0 ? (
-          <ListaJuegosPopulares lista={juegosPopulares} />
+        {juegos.length > 0 ? (
+          <ListaJuegos lista={juegos} />
         ) : (
           <p className="text-gray-400 text-center mt-10">
-            No hay juegos populares disponibles en este momento.
+            No hay juegos disponibles en este momento.
           </p>
         )}
       </main>

@@ -8,10 +8,21 @@ function CabeceraUsuario() {
   const [menuAbierto, setMenuAbierto] = useState(false)
   const menuRef = useRef(null)
 
-  const handleLogout = () => {
-    setUsuario(null)
-    localStorage.removeItem('usuario')
-    navigate('/')
+  const handleLogout = async () => {
+    try {
+      // Llamar al endpoint de logout
+      await fetch('http://localhost:5261/api/usuarios/logout', {
+        method: 'POST',
+        credentials: 'include',
+      })
+    } catch (err) {
+      console.error('Error al cerrar sesión:', err)
+    } finally {
+      // Limpiar estado local independientemente del resultado
+      setUsuario(null)
+      localStorage.removeItem('usuario')
+      navigate('/')
+    }
   }
 
   useEffect(() => {
@@ -54,7 +65,7 @@ function CabeceraUsuario() {
             Subir Juego
           </button>
           
-          
+          {/* Menú de usuario */}
           <div className="relative" ref={menuRef}>
             <button
               onClick={() => setMenuAbierto(!menuAbierto)}

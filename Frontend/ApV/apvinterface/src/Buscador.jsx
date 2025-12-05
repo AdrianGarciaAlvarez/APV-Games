@@ -1,8 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from './contex/AuthContext'
+import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
+import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
 
 function Buscador() {
   const navigate = useNavigate()
+  const { usuario } = useAuth()
   const [termino, setTermino] = useState('')
 
   const handleBuscar = () => {
@@ -12,24 +16,7 @@ function Buscador() {
 
   return (
     <div className="min-h-screen bg-gray-900">
-      <header className="bg-gray-800 shadow-lg">
-        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 
-            className="text-2xl font-bold text-white cursor-pointer"
-            onClick={() => navigate('/')}
-          >
-            APV Games
-          </h1>
-          
-          <button
-            onClick={() => navigate('/login')}
-            className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-          >
-            Login
-          </button>
-        </div>
-      </header>
-
+      {usuario ? <CabeceraUsuario /> : <CabeceraInvitado />}
       <main className="container mx-auto px-4 py-8">
         <h2 className="text-3xl font-bold text-white mb-6">Buscar Juegos</h2>
 

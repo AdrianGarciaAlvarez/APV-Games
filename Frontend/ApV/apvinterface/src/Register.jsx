@@ -11,13 +11,14 @@ export default function Register() {
   const [validationErrors, setValidationErrors] = useState({})
   const { setUsuario } = useAuth()
   const navigate = useNavigate()
+  const [confirmPassword, setConfirmPassword] = useState('')
 
   const validateEmail = (email) => {
     return email.includes('@')
   }
 
   const validatePassword = (password) => {
-    return password.length >= 9
+    return password.length >= 6
   }
 
   const handleEmailChange = (e) => {
@@ -37,10 +38,23 @@ export default function Register() {
     const value = e.target.value
     setPassword(value)
     if (value && !validatePassword(value)) {
-      setValidationErrors(prev => ({ ...prev, password: 'La contraseña debe tener al menos 9 caracteres' }))
+      setValidationErrors(prev => ({ ...prev, password: 'La contraseña debe tener al menos 6 caracteres' }))
     } else {
       setValidationErrors(prev => {
         const { password, ...rest } = prev
+        return rest
+      })
+    }
+  }
+
+  const handleConfirmPasswordChange = (e) => {
+    const value = e.target.value
+    setConfirmPassword(value)
+    if (value && value !== password) {
+      setValidationErrors(prev => ({ ...prev, confirmPassword: 'Las contraseñas no coinciden' }))
+    } else {
+      setValidationErrors(prev => {
+        const { confirmPassword, ...rest } = prev
         return rest
       })
     }
@@ -50,14 +64,18 @@ export default function Register() {
     e.preventDefault()
     setError(null)
 
-    // Validación final antes de enviar
     if (!validateEmail(email)) {
       setError('Por favor, introduce un formato de correo válido')
       return
     }
 
     if (!validatePassword(password)) {
-      setError('La contraseña debe tener al menos 9 caracteres')
+      setError('La contraseña debe tener al menos 6 caracteres')
+      return
+    }
+
+    if (password !== confirmPassword) {
+      setError('Las contraseñas no coinciden')
       return
     }
 
@@ -138,6 +156,20 @@ export default function Register() {
               />
               {validationErrors.password && (
                 <p className="mt-1 text-sm text-red-500">{validationErrors.password}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-gray-300 mb-2">Confirmar contraseña</label>
+              <input 
+                type="password" 
+                value={confirmPassword} 
+                onChange={handleConfirmPasswordChange} 
+                required 
+                className="w-full px-4 py-2 bg-gray-700 text-white rounded-lg border border-gray-600 focus:outline-none focus:border-blue-500"
+              />
+              {validationErrors.confirmPassword && (
+                <p className="mt-1 text-sm text-red-500">{validationErrors.confirmPassword}</p>
               )}
             </div>
             

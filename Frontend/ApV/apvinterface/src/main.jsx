@@ -9,6 +9,7 @@ import SubidaJuego from './SubidaJuego.jsx'
 import Buscador from './Buscador.jsx'
 import Ajustes from './Ajustes.jsx'
 import MisJuegos from './MisJuegos.jsx'
+import JuegoDetalle from './JuegoDetalle'
 import { AuthProvider } from './contex/AuthContext'
 
 createRoot(document.getElementById('root')).render(
@@ -22,6 +23,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="/subida" element={<SubidaJuego />} />
           <Route path="/buscador" element={<Buscador />} />
           <Route path="/ajustes" element={<Ajustes />} />
+          <Route path="/juego/:id" element={<JuegoDetalle />} />
           <Route path="/mis-juegos" element={<MisJuegos />} />
           <Route path="*" element={<div className="min-h-screen bg-gray-900 text-white flex items-center justify-center text-2xl">404 - Página no encontrada</div>} />
         </Routes>

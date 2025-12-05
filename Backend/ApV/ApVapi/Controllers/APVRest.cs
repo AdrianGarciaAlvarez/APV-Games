@@ -156,29 +156,52 @@ namespace APV.Controladores
 
         
         [HttpGet("{id}", Name = "getJuego")]
-        public ActionResult<JuegoCompletoDto> GetJuego(string id)
+        public async Task<ActionResult<JuegoCompletoDto>> GetJuego(string id)
         {
-            var juego = _servicio.Get(id);
-            if (juego == null) return NotFound();
-            
-            var juegoDto = new JuegoCompletoDto
+            try
             {
-                Id = juego.Id,
-                GameName = juego.GameName,
-                Description = juego.Description,
-                Size = juego.Size,
-                UserId = juego.UserId,
-                Version = juego.Version,
-                FechaCreacion = juego.FechaCreacion,
-                Categorias = juego.Categorias.Select(c => c.ToString()).ToList(),
-                CoverImageKey = juego.CoverImageKey,
-                GalleryImageKeys = juego.GalleryImageKeys,
-                TrailerVideoKey = juego.TrailerVideoKey,
-                NumeroDescargas = juego.NumeroDescargas,
-                ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(juego.Id), 2)
-            };
-            
-            return Ok(juegoDto);
+                var juego = _servicio.Get(id);
+                if (juego == null) return NotFound();
+
+                // Obtener imagen de portada
+                var coverImage = await _servicio.GetCoverImage(juego.CoverImageKey);
+                var coverImageBase64 = coverImage != null ? Convert.ToBase64String(coverImage) : string.Empty;
+
+                // Obtener imágenes de galería
+                var galleryImages = await _servicio.GetGalleryImages(juego.GalleryImageKeys);
+                var galleryImagesBase64 = galleryImages.Select(img => Convert.ToBase64String(img)).ToList();
+
+                // Obtener video trailer
+                var trailerVideo = await _servicio.GetTrailerVideo(juego.TrailerVideoKey);
+                var trailerVideoBase64 = trailerVideo != null ? Convert.ToBase64String(trailerVideo) : string.Empty;
+
+                var juegoDto = new JuegoCompletoDto
+                {
+                    Id = juego.Id,
+                    GameName = juego.GameName,
+                    Description = juego.Description,
+                    Size = juego.Size,
+                    UserId = juego.UserId,
+                    Version = juego.Version,
+                    FechaCreacion = juego.FechaCreacion,
+                    Categorias = juego.Categorias.Select(c => c.ToString()).ToList(),
+                    CoverImageKey = juego.CoverImageKey,
+                    CoverImageBase64 = coverImageBase64,
+                    GalleryImageKeys = juego.GalleryImageKeys,
+                    GalleryImagesBase64 = galleryImagesBase64,
+                    TrailerVideoKey = juego.TrailerVideoKey,
+                    TrailerVideoBase64 = trailerVideoBase64,
+                    NumeroDescargas = juego.NumeroDescargas,
+                    ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(juego.Id), 2)
+                };
+
+                return Ok(juegoDto);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al obtener juego completo");
+                return StatusCode(500, new { error = ex.Message });
+            }
         }
 
        
@@ -316,19 +339,28 @@ namespace APV.Controladores
         }
 
         [HttpGet("populares")]
-        public ActionResult<List<JuegoDto>> GetJuegosPopulares()
+        public async Task<ActionResult<List<JuegoDto>>> GetJuegosPopulares()
         {
             try
             {
                 var juegos = _servicio.GetTop5MasDescargados();
                 
-                var juegosDto = juegos.Select(j => new JuegoDto
+                var juegosDto = new List<JuegoDto>();
+                foreach (var j in juegos)
                 {
-                    Id = j.Id,
-                    GameName = j.GameName,
-                    NumeroDescargas = j.NumeroDescargas,
-                    ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2)
-                }).ToList();
+                    var coverImage = await _servicio.GetCoverImage(j.CoverImageKey);
+                    var base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : string.Empty;
+                    
+                    juegosDto.Add(new JuegoDto
+                    {
+                        Id = j.Id,
+                        GameName = j.GameName,
+                        NumeroDescargas = j.NumeroDescargas,
+                        ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2),
+                        CoverImageKey = j.CoverImageKey,
+                        CoverImageBase64 = base64Image
+                    });
+                }
 
                 return Ok(juegosDto);
             }
@@ -341,7 +373,7 @@ namespace APV.Controladores
 
         [HttpGet("mis-juegos/{userId}")]
         [Authorize]
-        public ActionResult<List<JuegoDto>> GetMisJuegos(string userId)
+        public async Task<ActionResult<List<JuegoDto>>> GetMisJuegos(string userId)
         {
             try
             {
@@ -354,13 +386,22 @@ namespace APV.Controladores
 
                 var juegos = _servicio.MisJuegos(userId);
                 
-                var juegosDto = juegos.Select(j => new JuegoDto
+                var juegosDto = new List<JuegoDto>();
+                foreach (var j in juegos)
                 {
-                    Id = j.Id,
-                    GameName = j.GameName,
-                    NumeroDescargas = j.NumeroDescargas,
-                    ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2)
-                }).ToList();
+                    var coverImage = await _servicio.GetCoverImage(j.CoverImageKey);
+                    var base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : string.Empty;
+                    
+                    juegosDto.Add(new JuegoDto
+                    {
+                        Id = j.Id,
+                        GameName = j.GameName,
+                        NumeroDescargas = j.NumeroDescargas,
+                        ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2),
+                        CoverImageKey = j.CoverImageKey,
+                        CoverImageBase64 = base64Image
+                    });
+                }
 
                 return Ok(juegosDto);
             }

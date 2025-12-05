@@ -28,6 +28,9 @@ namespace Servicio.Juegos
         void Remove(string id);
         List<GameFile> GetTop5MasDescargados();
         List<GameFile> MisJuegos(string userId);
+        Task<byte[]> GetCoverImage(string coverImageKey);
+        Task<List<byte[]>> GetGalleryImages(List<string> galleryImageKeys);
+        Task<byte[]> GetTrailerVideo(string trailerVideoKey);
     }
 
     public class ServicioJuegos : IServicioJuegos
@@ -75,6 +78,7 @@ namespace Servicio.Juegos
                 ".rar" => "application/x-rar-compressed",
                 ".7z" => "application/x-7z-compressed",
                 ".exe" => "application/x-msdownload",
+                ".apk" => "application/vnd.android.package-archive",
                 _ => "application/octet-stream"
             };
 
@@ -242,6 +246,68 @@ namespace Servicio.Juegos
         public List<GameFile> MisJuegos(string userId)
         {
             return _repositorio.GetByUserId(userId);
+        }
+
+        public async Task<byte[]> GetCoverImage(string coverImageKey)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(coverImageKey))
+                    return Array.Empty<byte>();
+
+                var response = await _s3Client.GetObjectAsync(_bucket, coverImageKey);
+                using var memoryStream = new MemoryStream();
+                await response.ResponseStream.CopyToAsync(memoryStream);
+                return memoryStream.ToArray();
+            }
+            catch (Exception ex)
+            {
+                throw new Exception("Error al obtener la imagen de portada", ex);
+            }
+        }
+
+        public async Task<List<byte[]>> GetGalleryImages(List<string> galleryImageKeys)
+        {
+            var images = new List<byte[]>();
+            
+            if (galleryImageKeys == null || !galleryImageKeys.Any())
+                return images;
+
+            foreach (var key in galleryImageKeys)
+            {
+                try
+                {
+                    var response = await _s3Client.GetObjectAsync(_bucket, key);
+                    using var memoryStream = new MemoryStream();
+                    await response.ResponseStream.CopyToAsync(memoryStream);
+                    images.Add(memoryStream.ToArray());
+                }
+                catch (Exception ex)
+                {
+                    // Log error pero continúa con las demás imágenes
+                    Console.WriteLine($"Error al obtener imagen de galería {key}: {ex.Message}");
+                }
+            }
+
+            return images;
+        }
+
+        public async Task<byte[]> GetTrailerVideo(string trailerVideoKey)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(trailerVideoKey))
+                     return Array.Empty<byte>();
+
+                var response = await _s3Client.GetObjectAsync(_bucket, trailerVideoKey);
+                using var memoryStream = new MemoryStream();
+                await response.ResponseStream.CopyToAsync(memoryStream);
+                return memoryStream.ToArray();
+            }
+            catch (Exception ex)
+            {
+                throw new Exception("Error al obtener el video trailer", ex);
+            }
         }
     }
 }

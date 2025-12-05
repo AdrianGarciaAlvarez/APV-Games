@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from './contex/AuthContext'
 import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
+import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
 
 export default function Ajustes() {
   const { usuario, setUsuario } = useAuth()
@@ -35,7 +36,7 @@ export default function Ajustes() {
 
   return (
     <div className="min-h-screen bg-gray-900">
-      <CabeceraUsuario />
+      {usuario ? <CabeceraUsuario /> : <CabeceraInvitado />}
       
       <main className="container mx-auto px-4 py-8">
         <div className="max-w-2xl mx-auto bg-gray-800 rounded-lg shadow-xl p-8">
