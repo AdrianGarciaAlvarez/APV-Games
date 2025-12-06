@@ -32,7 +32,13 @@ namespace Servicio.Valoraciones
         {
             if (puntuacion < 1 || puntuacion > 5)
                 throw new ArgumentException("La puntuación debe estar entre 1 y 5", nameof(puntuacion));
+            //valorar 1 vez solo
+            var yaValorado = _repositorio
+                .GetByUsuarioId(usuarioId)
+                .Any(v => v.VideojuegoId == videojuegoId);
 
+            if (yaValorado)
+                throw new InvalidOperationException("El usuario ya ha valorado este videojuego");
             var valoracion = new Valoracion
             {
                 UsuarioId = usuarioId,

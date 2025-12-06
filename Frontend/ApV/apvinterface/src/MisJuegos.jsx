@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useAuth } from './contex/AuthContext'
 import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
 import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
-import ListaJuegosPopulares from './components/Juegos/ListaJuegos'
+import ListaJuegos from './components/Juegos/ListaJuegos'
 
 export default function MisJuegos() {
   const { usuario } = useAuth()
@@ -11,13 +11,12 @@ export default function MisJuegos() {
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    const cargarMisJuegos = async () => {
-      if (!usuario?.userId) {
-        setError('Usuario no autenticado')
-        setLoading(false)
-        return
-      }
+    if (!usuario) {
+      setLoading(false)
+      return
+    }
 
+    const cargarMisJuegos = async () => {
       try {
         const response = await fetch(`http://localhost:5261/api/juegos/mis-juegos/${usuario.userId}`, {
           method: 'GET',
@@ -31,7 +30,7 @@ export default function MisJuegos() {
         const data = await response.json()
         setMisJuegos(data)
       } catch (err) {
-        console.error('Error al obtener mis juegos:', err)
+        console.error('Error:', err)
         setError(err.message)
       } finally {
         setLoading(false)
@@ -55,7 +54,7 @@ export default function MisJuegos() {
             {error}
           </div>
         ) : misJuegos.length > 0 ? (
-          <ListaJuegosPopulares lista={misJuegos} />
+          <ListaJuegos lista={misJuegos} esMisJuegos={true} />
         ) : (
           <div className="text-center mt-10">
             <p className="text-gray-400 mb-4">

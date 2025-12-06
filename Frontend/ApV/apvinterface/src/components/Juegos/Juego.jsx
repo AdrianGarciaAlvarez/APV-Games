@@ -1,26 +1,31 @@
 import { useNavigate } from 'react-router-dom'
+import placeholderImage from '../../assets/portadaDefecto.png'
 
-function Juego({ juego }) {
+function Juego({ juego, esMiJuego = false }) {
   const navigate = useNavigate()
-  
-  const imagenPortada = juego.coverImageBase64 
+
+  const imagenPortada = juego?.coverImageBase64
     ? `data:image/jpeg;base64,${juego.coverImageBase64}`
-    : '/placeholder-game.jpg'
+    : placeholderImage
 
   const handleClick = () => {
-    navigate(`/juego/${juego.id}`)
+    if (esMiJuego) {
+      navigate(`/editar-juego/${juego.id}`)
+    } else {
+      navigate(`/juego/${juego.id}`)
+    }
   }
 
   return (
     <div className="bg-gray-800 rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
-      <div 
-        className="aspect-video w-full bg-gray-700 cursor-pointer"
+      <div
+        className="aspect-video w-full bg-gray-700 cursor-pointer flex items-center justify-center"
         onClick={handleClick}
       >
-        <img 
-          src={imagenPortada} 
+        <img
+          src={imagenPortada}
           alt={juego.gameName}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-contain bg-gray-900"
         />
       </div>
       
@@ -53,6 +58,15 @@ function Juego({ juego }) {
             </div>
           </div>
         </div>
+
+        {esMiJuego && (
+          <button 
+            onClick={handleClick}
+            className="mt-4 w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            Editar
+          </button>
+        )}
       </div>
     </div>
   )

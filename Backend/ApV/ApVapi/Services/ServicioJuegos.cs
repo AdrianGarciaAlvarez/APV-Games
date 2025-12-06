@@ -2,6 +2,7 @@ using Modelo.GameFile;
 using Repositorio;
 using Amazon.S3;
 using Amazon.S3.Transfer;
+using System.Net;
 
 namespace Servicio.Juegos
 {
@@ -23,6 +24,7 @@ namespace Servicio.Juegos
 
         Task UpdateGameInfo(string gameId, string? gameName, string? description, string currentUserId);
         Task UpdateGameFile(string gameId, IFormFile archivo, string version, string currentUserId);
+        Task UpdateCoverImage(string gameId, IFormFile portada, string currentUserId);
 
         GameFile Get(string id);
         void Remove(string id);
@@ -38,7 +40,6 @@ namespace Servicio.Juegos
         private IRepositorioJuegos _repositorio;
         private IAmazonS3 _s3Client;
         private string _bucket = string.Empty;
-        private string _defaultCoverKey = "defaults/cover.png";
         private IConfiguration _cfg;
 
         public ServicioJuegos(
@@ -50,7 +51,6 @@ namespace Servicio.Juegos
             _s3Client = s3Client;
             _cfg = cfg;
             _bucket = cfg["Storage:S3:BucketName"] ?? string.Empty;
-            _defaultCoverKey = cfg["Storage:S3:DefaultCoverKey"] ?? _defaultCoverKey;
         }
       
         public async Task<string> SubirJuego(
@@ -94,10 +94,11 @@ namespace Servicio.Juegos
                 FechaCreacion = DateTime.UtcNow,
                 Categorias = categorias,
                 Description = descripcion,
-                NumeroDescargas = 0 // Inicializar en 0
+                NumeroDescargas = 0,
+                CoverImageKey = string.Empty // Inicializar vacío en lugar de portada por defecto
             };
 
-            // Portada: si se envía, subirla; si no, usar portada por defecto
+            // Portada: solo si se envía
             if (coverImage != null)
             {
                 var coverKey = $"games/{nombreJuego}/{nombreUsuario}/cover_{Guid.NewGuid()}_{coverImage.FileName}";
@@ -105,12 +106,7 @@ namespace Servicio.Juegos
                 await transferUtility.UploadAsync(coverStream, _bucket, coverKey);
                 gameFile.CoverImageKey = coverKey;
             }
-            else
-            {
-                gameFile.CoverImageKey = _defaultCoverKey;
-            }
 
-            
             return _repositorio.Add(gameFile);
         }
 
@@ -227,6 +223,47 @@ namespace Servicio.Juegos
             _repositorio.Update(game);
         }
 
+        public async Task UpdateCoverImage(string gameId, IFormFile portada, string currentUserId)
+        {
+            var game = _repositorio.GetById(gameId);
+            if (game == null) throw new KeyNotFoundException("Juego no encontrado");
+            if (!string.Equals(game.UserId, currentUserId, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException("No puedes actualizar este juego");
+
+            if (portada == null) throw new ArgumentNullException(nameof(portada));
+
+            // Eliminar portada anterior si existe
+            if (!string.IsNullOrWhiteSpace(game.CoverImageKey))
+            {
+                try
+                {
+                    await _s3Client.DeleteObjectAsync(_bucket, game.CoverImageKey);
+                }
+                catch (Exception ex)
+                {
+                    // Log pero continuar
+                    Console.WriteLine($"Error al eliminar portada anterior: {ex.Message}");
+                }
+            }
+
+            var extension = Path.GetExtension(portada.FileName);
+            var newKey = $"covers/{game.GameName}/{game.UserId}/{Guid.NewGuid()}{extension}";
+
+            using var transferUtility = new TransferUtility(_s3Client);
+            using var stream = portada.OpenReadStream();
+            var request = new TransferUtilityUploadRequest
+            {
+                InputStream = stream,
+                BucketName = _bucket,
+                Key = newKey,
+                ContentType = portada.ContentType
+            };
+            await transferUtility.UploadAsync(request);
+
+            game.CoverImageKey = newKey;
+            _repositorio.Update(game);
+        }
+
         public GameFile Get(string id)
         {
             return _repositorio.GetById(id);
@@ -248,21 +285,29 @@ namespace Servicio.Juegos
             return _repositorio.GetByUserId(userId);
         }
 
-        public async Task<byte[]> GetCoverImage(string coverImageKey)
+#pragma warning disable CS8613 // Nullability of reference types in return type doesn't match implicitly implemented member.
+        public async Task<byte[]?> GetCoverImage(string coverImageKey)
+#pragma warning restore CS8613 // Nullability of reference types in return type doesn't match implicitly implemented member.
         {
             try
             {
                 if (string.IsNullOrEmpty(coverImageKey))
-                    return Array.Empty<byte>();
+                    return null;
 
                 var response = await _s3Client.GetObjectAsync(_bucket, coverImageKey);
                 using var memoryStream = new MemoryStream();
                 await response.ResponseStream.CopyToAsync(memoryStream);
                 return memoryStream.ToArray();
             }
-            catch (Exception ex)
+            catch (Amazon.S3.AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
-                throw new Exception("Error al obtener la imagen de portada", ex);
+                // La clave no existe en S3
+                return null;
+            }
+            catch (Exception)
+            {
+                // Cualquier otro error, no romper la respuesta
+                return null;
             }
         }
 
@@ -297,7 +342,7 @@ namespace Servicio.Juegos
             try
             {
                 if (string.IsNullOrEmpty(trailerVideoKey))
-                     return Array.Empty<byte>();
+                    return Array.Empty<byte>();
 
                 var response = await _s3Client.GetObjectAsync(_bucket, trailerVideoKey);
                 using var memoryStream = new MemoryStream();

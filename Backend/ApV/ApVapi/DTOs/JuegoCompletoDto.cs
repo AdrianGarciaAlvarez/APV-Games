@@ -12,12 +12,12 @@ namespace Dto.Juegos
         public string Version { get; set; } = string.Empty;
         public DateTime FechaCreacion { get; set; }
         public List<string> Categorias { get; set; } = new();
-        public string CoverImageKey { get; set; } = string.Empty;
-        public string CoverImageBase64 { get; set; } = string.Empty;
+        public string? CoverImageKey { get; set; }
+        public string? CoverImageBase64 { get; set; }
         public List<string> GalleryImageKeys { get; set; } = new();
         public List<string> GalleryImagesBase64 { get; set; } = new();
-        public string TrailerVideoKey { get; set; } = string.Empty;
-        public string TrailerVideoBase64 { get; set; } = string.Empty;
+        public string? TrailerVideoKey { get; set; }
+        public string? TrailerVideoBase64 { get; set; }
         public int NumeroDescargas { get; set; }
         public double ValoracionMedia { get; set; }
     }

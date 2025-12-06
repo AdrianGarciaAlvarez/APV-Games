@@ -163,17 +163,25 @@ namespace APV.Controladores
                 var juego = _servicio.Get(id);
                 if (juego == null) return NotFound();
 
-                // Obtener imagen de portada
-                var coverImage = await _servicio.GetCoverImage(juego.CoverImageKey);
-                var coverImageBase64 = coverImage != null ? Convert.ToBase64String(coverImage) : string.Empty;
+                // Obtener imagen de portada solo si existe
+                string? coverImageBase64 = null;
+                if (!string.IsNullOrEmpty(juego.CoverImageKey))
+                {
+                    var coverImage = await _servicio.GetCoverImage(juego.CoverImageKey);
+                    coverImageBase64 = coverImage != null ? Convert.ToBase64String(coverImage) : null;
+                }
 
                 // Obtener imágenes de galería
                 var galleryImages = await _servicio.GetGalleryImages(juego.GalleryImageKeys);
                 var galleryImagesBase64 = galleryImages.Select(img => Convert.ToBase64String(img)).ToList();
 
-                // Obtener video trailer
-                var trailerVideo = await _servicio.GetTrailerVideo(juego.TrailerVideoKey);
-                var trailerVideoBase64 = trailerVideo != null ? Convert.ToBase64String(trailerVideo) : string.Empty;
+                // Obtener video trailer solo si existe
+                string? trailerVideoBase64 = null;
+                if (!string.IsNullOrEmpty(juego.TrailerVideoKey))
+                {
+                    var trailerVideo = await _servicio.GetTrailerVideo(juego.TrailerVideoKey);
+                    trailerVideoBase64 = trailerVideo != null ? Convert.ToBase64String(trailerVideo) : null;
+                }
 
                 var juegoDto = new JuegoCompletoDto
                 {
@@ -185,11 +193,11 @@ namespace APV.Controladores
                     Version = juego.Version,
                     FechaCreacion = juego.FechaCreacion,
                     Categorias = juego.Categorias.Select(c => c.ToString()).ToList(),
-                    CoverImageKey = juego.CoverImageKey,
+                    CoverImageKey = string.IsNullOrEmpty(juego.CoverImageKey) ? null : juego.CoverImageKey,
                     CoverImageBase64 = coverImageBase64,
                     GalleryImageKeys = juego.GalleryImageKeys,
                     GalleryImagesBase64 = galleryImagesBase64,
-                    TrailerVideoKey = juego.TrailerVideoKey,
+                    TrailerVideoKey = string.IsNullOrEmpty(juego.TrailerVideoKey) ? null : juego.TrailerVideoKey,
                     TrailerVideoBase64 = trailerVideoBase64,
                     NumeroDescargas = juego.NumeroDescargas,
                     ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(juego.Id), 2)
@@ -338,6 +346,37 @@ namespace APV.Controladores
             }
         }
 
+        [HttpPut("{id}/portada")]
+        [Authorize]
+        public async Task<IActionResult> ActualizarPortada(string id, [FromForm] ActualizarPortadaDto dto)
+        {
+            try
+            {
+                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(usuarioId))
+                    return Unauthorized("No se pudo identificar al usuario");
+
+                if (dto?.Portada == null)
+                    return BadRequest("No se recibió la portada");
+
+                await _servicio.UpdateCoverImage(id, dto.Portada, usuarioId);
+                return NoContent();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al actualizar portada");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
         [HttpGet("populares")]
         public async Task<ActionResult<List<JuegoDto>>> GetJuegosPopulares()
         {
@@ -348,8 +387,12 @@ namespace APV.Controladores
                 var juegosDto = new List<JuegoDto>();
                 foreach (var j in juegos)
                 {
-                    var coverImage = await _servicio.GetCoverImage(j.CoverImageKey);
-                    var base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : string.Empty;
+                    string? base64Image = null;
+                    if (!string.IsNullOrEmpty(j.CoverImageKey))
+                    {
+                        var coverImage = await _servicio.GetCoverImage(j.CoverImageKey);
+                        base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : null;
+                    }
                     
                     juegosDto.Add(new JuegoDto
                     {
@@ -357,7 +400,7 @@ namespace APV.Controladores
                         GameName = j.GameName,
                         NumeroDescargas = j.NumeroDescargas,
                         ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2),
-                        CoverImageKey = j.CoverImageKey,
+                        CoverImageKey = string.IsNullOrEmpty(j.CoverImageKey) ? null : j.CoverImageKey,
                         CoverImageBase64 = base64Image
                     });
                 }
@@ -389,8 +432,12 @@ namespace APV.Controladores
                 var juegosDto = new List<JuegoDto>();
                 foreach (var j in juegos)
                 {
-                    var coverImage = await _servicio.GetCoverImage(j.CoverImageKey);
-                    var base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : string.Empty;
+                    string? base64Image = null;
+                    if (!string.IsNullOrEmpty(j.CoverImageKey))
+                    {
+                        var coverImage = await _servicio.GetCoverImage(j.CoverImageKey);
+                        base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : null;
+                    }
                     
                     juegosDto.Add(new JuegoDto
                     {
@@ -398,7 +445,7 @@ namespace APV.Controladores
                         GameName = j.GameName,
                         NumeroDescargas = j.NumeroDescargas,
                         ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2),
-                        CoverImageKey = j.CoverImageKey,
+                        CoverImageKey = string.IsNullOrEmpty(j.CoverImageKey) ? null : j.CoverImageKey,
                         CoverImageBase64 = base64Image
                     });
                 }
@@ -418,29 +465,43 @@ namespace APV.Controladores
     public class ControladorValoraciones : ControllerBase
     {
         private readonly IServicioValoraciones _servicio;
+        private readonly IServicioUsuarios _servicioUsuarios;
 
-        public ControladorValoraciones(IServicioValoraciones servicio)
+        public ControladorValoraciones(IServicioValoraciones servicio, IServicioUsuarios servicioUsuarios)
         {
             _servicio = servicio;
+            _servicioUsuarios = servicioUsuarios;
         }
 
         [HttpPost]
         [Authorize]
-        public async Task<IActionResult> AgregarValoracion([FromBody] AddValoracioDTO dto)
+        public async Task<IActionResult> AddValoracion([FromBody] AddValoracioDTO dto)
         {
             try
             {
-                
-                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
+                var usuarioIdToken = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(usuarioIdToken))
                     return Unauthorized("No se pudo identificar al usuario");
 
-                var id = await _servicio.AddValoracion(usuarioId, dto.VideojuegoId, dto.Puntuacion, dto.Comentario);
+                if (!string.Equals(dto.UsuarioId, usuarioIdToken, StringComparison.Ordinal))
+                    return Forbid();
+
+                var id = await _servicio.AddValoracion(
+                    dto.UsuarioId,
+                    dto.VideojuegoId,
+                    dto.Puntuacion,
+                    dto.Comentario
+                );
+
                 return CreatedAtRoute("getValoracion", new { id }, new { id });
             }
             catch (ArgumentException ex)
             {
                 return BadRequest(new { error = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { error = ex.Message });
             }
             catch (Exception ex)
             {
@@ -449,18 +510,35 @@ namespace APV.Controladores
         }
 
         [HttpGet("{id}", Name = "getValoracion")]
-        public ActionResult<Valoracion> GetValoracion(string id)
+        public ActionResult<ValoracionDto> GetValoracion(string id)
         {
             var valoracion = _servicio.Get(id);
             if (valoracion == null) return NotFound();
-            return Ok(valoracion);
+            var usuario = _servicioUsuarios.Get(valoracion.UsuarioId);
+            var valoracionDTO = new ValoracionDto
+            {
+                UsuarioNombre = usuario?.Nombre ?? string.Empty,
+                Comentario = valoracion.Comentario ?? string.Empty,
+                Puntuacion = valoracion.Puntuacion
+            };
+            return Ok(valoracionDTO);
         }
 
         [HttpGet("juego/{juegoId}")]
-        public ActionResult<List<Valoracion>> GetValoracionesPorJuego(string juegoId)
+        public ActionResult<List<ValoracionDto>> GetValoracionesPorJuego(string juegoId)
         {
             var valoraciones = _servicio.GetByVideojuegoId(juegoId);
-            return Ok(valoraciones);
+            var valoracionesDTO = valoraciones.Select(v =>
+            {
+                var usuario = _servicioUsuarios.Get(v.UsuarioId);
+                return new ValoracionDto
+                {
+                    UsuarioNombre = usuario?.Nombre ?? string.Empty,
+                    Comentario = v.Comentario ?? string.Empty,
+                    Puntuacion = v.Puntuacion
+                };
+            }).ToList();
+            return Ok(valoracionesDTO);
         }
 
         [HttpGet("juego/{juegoId}/puntuacion-media")]

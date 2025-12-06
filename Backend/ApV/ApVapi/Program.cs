@@ -48,7 +48,7 @@ builder.Services.AddCors(options =>
         policy
             .WithOrigins("http://localhost:5173")
             .AllowAnyHeader()
-            .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+            .WithMethods("GET", "POST", "PUT","PATCH", "DELETE", "OPTIONS")
             .AllowCredentials()
             .WithExposedHeaders("Content-Disposition");
     });
