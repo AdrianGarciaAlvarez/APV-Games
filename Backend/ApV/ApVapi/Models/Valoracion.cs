@@ -18,7 +18,6 @@ namespace Modelo.Valoracion
         public string Comentario { get; set; } = string.Empty;
         public DateTime FechaCreacion { get; set; }
         
-        // Nuevos campos para likes
         public int LikesCount { get; set; } = 0;
         
         [BsonRepresentation(BsonType.ObjectId)]

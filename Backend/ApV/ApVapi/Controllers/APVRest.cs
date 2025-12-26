@@ -85,6 +85,36 @@ namespace APV.Controladores
             Response.Cookies.Delete("jwt");
             return NoContent();
         }
+
+        [HttpPut("{id}")]
+        [Authorize]
+        public IActionResult ActualizarUsuario([FromBody] ActualizarUsuarioDto dto)
+        {
+            try
+            {
+                var usuarioIdToken = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(usuarioIdToken))
+                    return Unauthorized("No se pudo identificar al usuario");
+
+                if (string.IsNullOrWhiteSpace(dto.Id) || !string.Equals(dto.Id, usuarioIdToken, StringComparison.Ordinal))
+                    return Forbid();
+
+                _servicio.Update(dto.Id, dto.Nombre, dto.Password,dto.Email);
+                return NoContent();
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { error = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
     }
     [Route("api/juegos")]
     [ApiController]
@@ -458,6 +488,53 @@ namespace APV.Controladores
                 return StatusCode(500, new { error = ex.Message });
             }
         }
+
+        [HttpPost("buscar")]
+        public async Task<ActionResult<ResultadoBusquedaDto>> BuscarJuegos([FromBody] BusquedaJuegosDto filtros)
+        {
+            try
+            {
+                var (juegos, total) = _servicio.BuscarJuegos(filtros);
+
+                var juegosDto = new List<JuegoDto>();
+                foreach (var j in juegos)
+                {
+                    string? base64Image = null;
+                    if (!string.IsNullOrEmpty(j.CoverImageKey))
+                    {
+                        var coverImage = await _servicio.GetCoverImage(j.CoverImageKey);
+                        base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : null;
+                    }
+
+                    juegosDto.Add(new JuegoDto
+                    {
+                        Id = j.Id,
+                        GameName = j.GameName,
+                        NumeroDescargas = j.NumeroDescargas,
+                        ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2),
+                        CoverImageKey = string.IsNullOrEmpty(j.CoverImageKey) ? null : j.CoverImageKey,
+                        CoverImageBase64 = base64Image
+                    });
+                }
+
+                var totalPaginas = (int)Math.Ceiling((double)total / filtros.TamañoPagina);
+
+                var resultado = new ResultadoBusquedaDto
+                {
+                    Juegos = juegosDto,
+                    TotalResultados = total,
+                    PaginaActual = filtros.Pagina,
+                    TotalPaginas = totalPaginas
+                };
+
+                return Ok(resultado);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error en búsqueda de juegos");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
     }
 
     [Route("api/valoraciones")]
@@ -515,11 +592,15 @@ namespace APV.Controladores
             var valoracion = _servicio.Get(id);
             if (valoracion == null) return NotFound();
             var usuario = _servicioUsuarios.Get(valoracion.UsuarioId);
+            var currentUserId = User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             var valoracionDTO = new ValoracionDto
             {
+                Id = valoracion.Id,
                 UsuarioNombre = usuario?.Nombre ?? string.Empty,
                 Comentario = valoracion.Comentario ?? string.Empty,
-                Puntuacion = valoracion.Puntuacion
+                Puntuacion = valoracion.Puntuacion,
+                LikesCount = valoracion.LikesCount,
+                LikedByCurrentUser = !string.IsNullOrEmpty(currentUserId) && valoracion.LikedByUserIds.Contains(currentUserId)
             };
             return Ok(valoracionDTO);
         }
@@ -528,51 +609,42 @@ namespace APV.Controladores
         public ActionResult<List<ValoracionDto>> GetValoracionesPorJuego(string juegoId)
         {
             var valoraciones = _servicio.GetByVideojuegoId(juegoId);
+            var currentUserId = User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             var valoracionesDTO = valoraciones.Select(v =>
             {
                 var usuario = _servicioUsuarios.Get(v.UsuarioId);
                 return new ValoracionDto
                 {
+                    Id = v.Id,
                     UsuarioNombre = usuario?.Nombre ?? string.Empty,
                     Comentario = v.Comentario ?? string.Empty,
-                    Puntuacion = v.Puntuacion
+                    Puntuacion = v.Puntuacion,
+                    LikesCount = v.LikesCount,
+                    LikedByCurrentUser = !string.IsNullOrEmpty(currentUserId) && v.LikedByUserIds.Contains(currentUserId)
                 };
             }).ToList();
             return Ok(valoracionesDTO);
         }
 
-        [HttpGet("juego/{juegoId}/puntuacion-media")]
-        public ActionResult<PuntuacionMediaDto> GetPuntuacionMedia(string juegoId)
-        {
-            var puntuacionMedia = _servicio.GetPuntuacionMedia(juegoId);
-            var totalValoraciones = _servicio.GetByVideojuegoId(juegoId).Count;
-
-            return Ok(new PuntuacionMediaDto
-            {
-                PuntuacionMedia = Math.Round(puntuacionMedia, 2), 
-                TotalValoraciones = totalValoraciones
-            });
-        }
-
-        [HttpPost("{valoracionId}/like")]
+        [HttpDelete("{id}")]
         [Authorize]
-        public async Task<IActionResult> AddOrRemoveLike(string valoracionId)
+        public async Task<IActionResult> EliminarValoracion(string id)
         {
             try
             {
-               
                 var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
                 if (string.IsNullOrEmpty(usuarioId))
                     return Unauthorized("No se pudo identificar al usuario");
 
-                var liked = await _servicio.AccionLike(valoracionId, usuarioId);
-                var valoracion = _servicio.Get(valoracionId);
+                var valoracion = _servicio.Get(id);
+                if (valoracion == null)
+                    return NotFound(new { error = "Valoración no encontrada" });
 
-                return Ok(new AccionLikeResponseDto
-                {
-                    Liked = liked,
-                    LikesCount = valoracion.LikesCount
-                });
+                if (!string.Equals(valoracion.UsuarioId, usuarioId, StringComparison.Ordinal))
+                    return Forbid();
+
+                await _servicio.DeleteValoracion(id);
+                return NoContent();
             }
             catch (ArgumentException ex)
             {
@@ -584,27 +656,64 @@ namespace APV.Controladores
             }
         }
 
-        [HttpDelete("{id}")]
+        [HttpPut("{id}")]
         [Authorize]
-        public async Task<IActionResult> EliminarValoracion(string id)
+        public async Task<IActionResult> ModificarValoracion(string id, [FromBody] ModificarValoracionDto dto)
         {
             try
             {
-                
                 var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
                 if (string.IsNullOrEmpty(usuarioId))
                     return Unauthorized("No se pudo identificar al usuario");
 
-                await _servicio.DeleteValoracion(id, usuarioId);
+                var valoracion = _servicio.Get(id);
+                if (valoracion == null)
+                    return NotFound(new { error = "Valoración no encontrada" });
+
+                if (!string.Equals(valoracion.UsuarioId, usuarioId, StringComparison.Ordinal))
+                    return Forbid("No eres el propietario de la valoracion");
+
+                await _servicio.UpdateValoracion(id, dto.Puntuacion, dto.Comentario);
                 return NoContent();
             }
             catch (ArgumentException ex)
             {
-                return NotFound(new { error = ex.Message });
+                return BadRequest(new { error = ex.Message });
             }
-            catch (UnauthorizedAccessException)
+            catch (Exception ex)
             {
-                return Forbid();
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
+        [HttpPost("{id}/like")]
+        [Authorize]
+        public async Task<IActionResult> DarMeGusta(string id)
+        {
+            try
+            {
+                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(usuarioId))
+                    return Unauthorized("No se pudo identificar al usuario");
+
+                var valoracionAntes = _servicio.Get(id);
+                if (valoracionAntes == null)
+                    return NotFound(new { error = "Valoración no encontrada" });
+
+                var liked = await _servicio.AccionLike(id, usuarioId);
+                var valoracionDespues = _servicio.Get(id);
+
+                return Ok(new LikeResponseDTO
+                {
+                    ValoracionId = id,
+                    LikesCount = valoracionDespues.LikesCount,
+                    Liked = liked,
+                   
+                });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { error = ex.Message });
             }
             catch (Exception ex)
             {

@@ -52,7 +52,7 @@ export default function EditarJuego() {
     return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i]
   }
 
-  // --- hooks de archivo y portada (usan juego + setters del hook principal) ---
+  
   const archivo = useActualizarArchivoJuego(
     id,
     juego,
@@ -71,7 +71,7 @@ export default function EditarJuego() {
     setMostrarNotificacion,
   )
 
-  // estados de carga / error
+  
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-900">

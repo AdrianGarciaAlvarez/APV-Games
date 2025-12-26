@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 
 export function useValoracionesJuego(juegoId, usuario) {
   const [valoraciones, setValoraciones] = useState([])
@@ -9,43 +9,34 @@ export function useValoracionesJuego(juegoId, usuario) {
 
   const calcularHaValorado = (lista) => {
     if (!usuario) return false
-
-    // nombre actual del usuario según AuthResponseDto (propiedad 'nombre' en minúscula)
     const nombreUsuarioActual = (usuario.nombre || '').trim().toLowerCase()
     if (!nombreUsuarioActual) return false
-
-    return lista.some(v => {
-      const nombreValoracion =
-        (v.usuarioNombre ?? v.UsuarioNombre ?? '').trim().toLowerCase()
-
-      return nombreValoracion && nombreValoracion === nombreUsuarioActual
-    })
+    return lista.some(v =>
+      ((v.usuarioNombre ?? v.UsuarioNombre ?? '').trim().toLowerCase()) === nombreUsuarioActual
+    )
   }
 
-  useEffect(() => {
-    const cargarValoraciones = async () => {
-      try {
-        setLoadingValoraciones(true)
-        const resp = await fetch(`http://localhost:5261/api/valoraciones/juego/${juegoId}`, {
-          credentials: 'include',
-        })
-        if (!resp.ok) throw new Error('Error al cargar valoraciones')
-        const data = await resp.json()
-
-       
-
-        setValoraciones(data)
-        setHaValoradoUsuario(calcularHaValorado(data))
-      } catch (err) {
-        console.error(err)
-        setErrorValoraciones(err.message)
-      } finally {
-        setLoadingValoraciones(false)
-      }
+  const cargarValoraciones = useCallback(async () => {
+    try {
+      setLoadingValoraciones(true)
+      const resp = await fetch(`http://localhost:5261/api/valoraciones/juego/${juegoId}`, {
+        credentials: 'include',
+      })
+      if (!resp.ok) throw new Error('Error al cargar valoraciones')
+      const data = await resp.json()
+      setValoraciones(data)
+      setHaValoradoUsuario(calcularHaValorado(data))
+    } catch (err) {
+      console.error(err)
+      setErrorValoraciones(err.message)
+    } finally {
+      setLoadingValoraciones(false)
     }
-
-    if (juegoId) cargarValoraciones()
   }, [juegoId, usuario])
+
+  useEffect(() => {
+    if (juegoId) cargarValoraciones()
+  }, [juegoId, cargarValoraciones])
 
   const addValoracion = async ({ puntuacion, comentario }) => {
     try {
@@ -54,7 +45,7 @@ export function useValoracionesJuego(juegoId, usuario) {
 
       const body = {
         VideojuegoId: String(juegoId),
-        UsuarioId: String(usuario?.userId ?? ''), // 'userId' en minúscula
+        UsuarioId: String(usuario?.userId ?? ''),
         Puntuacion: puntuacion,
         Comentario: comentario,
       }
@@ -71,20 +62,33 @@ export function useValoracionesJuego(juegoId, usuario) {
         throw new Error(errBody?.error || 'Error al enviar la valoración')
       }
 
-      const listaResp = await fetch(`http://localhost:5261/api/valoraciones/juego/${juegoId}`, {
-        credentials: 'include',
-      })
-      if (listaResp.ok) {
-        const lista = await listaResp.json()
-        setValoraciones(lista)
-        setHaValoradoUsuario(calcularHaValorado(lista))
-      }
+      setHaValoradoUsuario(true)
+
+      await cargarValoraciones()
     } catch (err) {
       console.error(err)
       setErrorValoraciones(err.message)
       throw err
     } finally {
       setEnviandoValoracion(false)
+    }
+  }
+
+  const toggleLike = async (valoracionId) => {
+    try {
+      const resp = await fetch(`http://localhost:5261/api/valoraciones/${valoracionId}/like`, {
+        method: 'POST',
+        credentials: 'include',
+      })
+
+      if (!resp.ok) {
+        throw new Error('Error al dar/quitar like')
+      }
+
+      await cargarValoraciones()
+    } catch (err) {
+      console.error(err)
+      throw err
     }
   }
 
@@ -95,5 +99,7 @@ export function useValoracionesJuego(juegoId, usuario) {
     enviandoValoracion,
     haValoradoUsuario,
     addValoracion,
+    recargarValoraciones: cargarValoraciones,
+    toggleLike,
   }
 }

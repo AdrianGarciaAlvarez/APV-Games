@@ -15,8 +15,10 @@ namespace Servicio.Valoraciones
         List<Valoracion> GetByVideojuegoId(string videojuegoId);
         List<Valoracion> GetByUsuarioId(string usuarioId);
         Task<bool> AccionLike(string valoracionId, string usuarioId);
-        Task DeleteValoracion(string valoracionId, string currentUserId);
+        Task DeleteValoracion(string valoracionId);
         double GetPuntuacionMedia(string videojuegoId);
+
+        Task UpdateValoracion(string valoracionId, int puntuacion, string comentario);
     }
 
     public class ServicioValoraciones : IServicioValoraciones
@@ -32,13 +34,14 @@ namespace Servicio.Valoraciones
         {
             if (puntuacion < 1 || puntuacion > 5)
                 throw new ArgumentException("La puntuación debe estar entre 1 y 5", nameof(puntuacion));
-            //valorar 1 vez solo
+
             var yaValorado = _repositorio
                 .GetByUsuarioId(usuarioId)
                 .Any(v => v.VideojuegoId == videojuegoId);
 
             if (yaValorado)
                 throw new InvalidOperationException("El usuario ya ha valorado este videojuego");
+
             var valoracion = new Valoracion
             {
                 UsuarioId = usuarioId,
@@ -54,20 +57,13 @@ namespace Servicio.Valoraciones
             return Task.FromResult(id);
         }
 
-        public Valoracion Get(string id)
-        {
-            return _repositorio.GetById(id);
-        }
+        public Valoracion Get(string id) => _repositorio.GetById(id);
 
-        public List<Valoracion> GetByVideojuegoId(string videojuegoId)
-        {
-            return _repositorio.GetByVideojuegoId(videojuegoId);
-        }
+        public List<Valoracion> GetByVideojuegoId(string videojuegoId) =>
+            _repositorio.GetByVideojuegoId(videojuegoId);
 
-        public List<Valoracion> GetByUsuarioId(string usuarioId)
-        {
-            return _repositorio.GetByUsuarioId(usuarioId);
-        }
+        public List<Valoracion> GetByUsuarioId(string usuarioId) =>
+            _repositorio.GetByUsuarioId(usuarioId);
 
         public Task<bool> AccionLike(string valoracionId, string usuarioId)
         {
@@ -77,7 +73,6 @@ namespace Servicio.Valoraciones
 
             bool liked;
             
-            // Si el usuario ya dio like, lo quitamos
             if (valoracion.LikedByUserIds.Contains(usuarioId))
             {
                 valoracion.LikedByUserIds.Remove(usuarioId);
@@ -86,7 +81,6 @@ namespace Servicio.Valoraciones
             }
             else
             {
-                // Si no dio like, lo agregamos
                 valoracion.LikedByUserIds.Add(usuarioId);
                 valoracion.LikesCount++;
                 liked = true;
@@ -96,23 +90,33 @@ namespace Servicio.Valoraciones
             return Task.FromResult(liked);
         }
 
-        public Task DeleteValoracion(string valoracionId, string currentUserId)
+        public Task DeleteValoracion(string valoracionId)
         {
             var valoracion = _repositorio.GetById(valoracionId);
             if (valoracion == null)
                 throw new ArgumentException("Valoración no encontrada", nameof(valoracionId));
 
-           
-            if (!string.Equals(valoracion.UsuarioId, currentUserId, StringComparison.Ordinal))
-                throw new UnauthorizedAccessException("No eres el propietario de esta valoración");
-
             _repositorio.Delete(valoracion);
             return Task.CompletedTask;
         }
 
-        public double GetPuntuacionMedia(string videojuegoId)
+        public double GetPuntuacionMedia(string videojuegoId) =>
+            _repositorio.GetPuntuacionMediaByVideojuegoId(videojuegoId);
+
+        public Task UpdateValoracion(string valoracionId, int puntuacion, string comentario)
         {
-            return _repositorio.GetPuntuacionMediaByVideojuegoId(videojuegoId);
+            if (puntuacion < 1 || puntuacion > 5)
+                throw new ArgumentException("La puntuación debe estar entre 1 y 5", nameof(puntuacion));
+
+            var valoracion = _repositorio.GetById(valoracionId);
+            if (valoracion == null)
+                throw new ArgumentException("Valoración no encontrada", nameof(valoracionId));
+
+            valoracion.Puntuacion = puntuacion;
+            valoracion.Comentario = comentario;
+
+            _repositorio.Update(valoracion);
+            return Task.CompletedTask;
         }
     }
 }

@@ -1,4 +1,6 @@
-export function ListaValoraciones({ valoraciones, loading, error }) {
+import { Valoracion } from './Valoracion'
+
+export function ListaValoraciones({ valoraciones, loading, error, usuario, onActualizado, onToggleLike }) {
   if (loading) {
     return (
       <div className="bg-gray-800 rounded-lg shadow-xl p-6 mt-4">
@@ -23,35 +25,21 @@ export function ListaValoraciones({ valoraciones, loading, error }) {
       )}
 
       <div className="space-y-4">
-        {valoraciones.map((val, idx) => (
-          <div
-            key={idx}
-            className="border border-gray-700 rounded-lg p-4"
-          >
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-white font-semibold">
-                {val.usuarioNombre || 'Usuario anónimo'}
-              </span>
-              <div className="flex items-center gap-1">
-                {Array.from({ length: 5 }, (_, i) => (
-                  <span
-                    key={i}
-                    className={`text-lg ${
-                      i < val.puntuacion ? 'text-yellow-400' : 'text-gray-600'
-                    }`}
-                  >
-                    ★
-                  </span>
-                ))}
-              </div>
-            </div>
-            {val.comentario && (
-              <p className="text-gray-300 whitespace-pre-wrap">
-                {val.comentario}
-              </p>
-            )}
-          </div>
-        ))}
+        {valoraciones.map((val) => {
+          const esDelUsuario = usuario && 
+            String(val.usuarioNombre || '').toLowerCase() === 
+            String(usuario.nombre || '').toLowerCase()
+
+          return (
+            <Valoracion 
+              key={val.id} 
+              valoracion={val} 
+              esDelUsuario={esDelUsuario}
+              onActualizado={onActualizado}
+              onToggleLike={onToggleLike}
+            />
+          )
+        })}
       </div>
     </div>
   )

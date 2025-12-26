@@ -14,7 +14,7 @@ namespace Servicio.Usuarios
         AuthResponseDto Register(string nombre, string email, string password);
         AuthResponseDto Login(string email, string password);
         Usuario Get(string id);
-        void UpdatePassword(string id, string newPassword);
+        void Update(string id, string newUsername,string newPassword,string newEmail);
     }
 
     public class ServicioUsuarios : IServicioUsuarios
@@ -116,19 +116,20 @@ namespace Servicio.Usuarios
             return repositorio.GetById(id);
         }
 
-        public void UpdatePassword(string id, string newPassword)
+        public void Update(string id,string newUsername, string newPassword,string newEmail)
         {
             if (string.IsNullOrWhiteSpace(id))
                 throw new ArgumentException("Id no puede estar vacío.", nameof(id));
 
-            if (string.IsNullOrWhiteSpace(newPassword))
-                throw new ArgumentException("La nueva contraseña no puede estar vacía.", nameof(newPassword));
-
             var usuario = repositorio.GetById(id);
             if (usuario == null)
                 throw new KeyNotFoundException("Usuario no encontrado.");
-
-            usuario.PasswordHash = hasher.HashPassword(usuario, newPassword);
+            if (!string.IsNullOrWhiteSpace(newPassword))
+                usuario.PasswordHash = hasher.HashPassword(usuario, newPassword);
+            if (!string.IsNullOrWhiteSpace(newUsername))
+                usuario.Nombre = newUsername;
+            if (!string.IsNullOrWhiteSpace(newEmail))
+                usuario.Email = newEmail;
             repositorio.Update(usuario);
         }
     }

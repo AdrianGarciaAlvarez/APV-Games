@@ -50,7 +50,13 @@ export default function JuegoDetalle() {
     enviandoValoracion,
     haValoradoUsuario,
     addValoracion,
+    recargarValoraciones,
+    toggleLike,
   } = useValoracionesJuego(id, usuario)
+
+  const handleValoracionActualizada = async () => {
+    await recargarValoraciones()
+  }
 
   if (loading) {
     return (
@@ -80,7 +86,9 @@ export default function JuegoDetalle() {
     ? `data:image/jpeg;base64,${juego.coverImageBase64}`
     : placeholderImage
 
-  const puedeValorar = !!usuario && !haValoradoUsuario
+  const esPropietario = usuario && juego && usuario.userId === juego.userId
+  // Evita mostrar el botón mientras se cargan las valoraciones
+  const puedeValorar = !!usuario && !loadingValoraciones && !haValoradoUsuario && !esPropietario
 
   return (
     <div className="min-h-screen bg-gray-900">
@@ -236,6 +244,7 @@ export default function JuegoDetalle() {
             onEnviar={async (data) => {
               await addValoracion(data)
               setMostrarFormularioValoracion(false)
+              await handleValoracionActualizada()
             }}
             enviando={enviandoValoracion}
             usuario={usuario}
@@ -247,6 +256,9 @@ export default function JuegoDetalle() {
           valoraciones={valoraciones}
           loading={loadingValoraciones}
           error={errorValoraciones}
+          usuario={usuario}
+          onActualizado={handleValoracionActualizada}
+          onToggleLike={toggleLike}
         />
       </main>
 

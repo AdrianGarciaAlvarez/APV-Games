@@ -3,7 +3,8 @@ using Repositorio;
 using Amazon.S3;
 using Amazon.S3.Transfer;
 using System.Net;
-
+using Dto.Juegos;
+using Servicio.Valoraciones;
 namespace Servicio.Juegos
 {
     public interface IServicioJuegos
@@ -33,6 +34,7 @@ namespace Servicio.Juegos
         Task<byte[]> GetCoverImage(string coverImageKey);
         Task<List<byte[]>> GetGalleryImages(List<string> galleryImageKeys);
         Task<byte[]> GetTrailerVideo(string trailerVideoKey);
+        (List<GameFile> juegos, int total) BuscarJuegos(BusquedaJuegosDto filtros);
     }
 
     public class ServicioJuegos : IServicioJuegos
@@ -41,15 +43,18 @@ namespace Servicio.Juegos
         private IAmazonS3 _s3Client;
         private string _bucket = string.Empty;
         private IConfiguration _cfg;
+        private IServicioValoraciones _servicioValoraciones;
 
         public ServicioJuegos(
             IRepositorioJuegos repositorio, 
             IAmazonS3 s3Client, 
-            IConfiguration cfg)
+            IConfiguration cfg,
+            IServicioValoraciones servicioValoraciones)
         {
             _repositorio = repositorio;
             _s3Client = s3Client;
             _cfg = cfg;
+            _servicioValoraciones = servicioValoraciones;
             _bucket = cfg["Storage:S3:BucketName"] ?? string.Empty;
         }
       
@@ -353,6 +358,68 @@ namespace Servicio.Juegos
             {
                 throw new Exception("Error al obtener el video trailer", ex);
             }
+        }
+
+        public (List<GameFile> juegos, int total) BuscarJuegos(BusquedaJuegosDto filtros)
+        {
+            // Validar paginación
+            if (filtros.Pagina < 1) filtros.Pagina = 1;
+            if (filtros.TamañoPagina < 1 || filtros.TamañoPagina > 100) 
+                filtros.TamañoPagina = 20;
+
+            // Convertir tamaños de MB a bytes
+            double? tamañoMinBytes = filtros.TamañoMinMB.HasValue 
+                ? filtros.TamañoMinMB.Value * 1024 * 1024 
+                : null;
+            double? tamañoMaxBytes = filtros.TamañoMaxMB.HasValue 
+                ? filtros.TamañoMaxMB.Value * 1024 * 1024 
+                : null;
+
+            // Si hay filtro de valoración, obtener más resultados para filtrar después
+            int skip = (filtros.Pagina - 1) * filtros.TamañoPagina;
+            int limit = filtros.TamañoPagina;
+            
+            // Si hay filtro de valoración, obtener más registros de los necesarios
+            if (filtros.ValoracionMinima.HasValue)
+            {
+                skip = 0;
+                limit = int.MaxValue; // Obtener todos para filtrar
+            }
+
+            // Determinar campo de ordenamiento
+            string ordenarPor = filtros.OrdenarPor?.ToString() ?? "FechaCreacion";
+
+            var (juegos, totalSinFiltroValoracion) = _repositorio.BuscarJuegos(
+                filtros.Texto,
+                filtros.Categorias,
+                filtros.UsuarioId,
+                tamañoMinBytes,
+                tamañoMaxBytes,
+                filtros.FechaDesde,
+                filtros.FechaHasta,
+                skip,
+                limit,
+                ordenarPor,
+                filtros.OrdenDescendente
+            );
+
+            // Filtrar por valoración mínima si se especificó
+            if (filtros.ValoracionMinima.HasValue)
+            {
+                var juegosFiltrados = juegos.Where(j => 
+                    _servicioValoraciones.GetPuntuacionMedia(j.Id) >= filtros.ValoracionMinima.Value
+                ).ToList();
+
+                var total = juegosFiltrados.Count;
+                var paginados = juegosFiltrados
+                    .Skip((filtros.Pagina - 1) * filtros.TamañoPagina)
+                    .Take(filtros.TamañoPagina)
+                    .ToList();
+
+                return (paginados, total);
+            }
+
+            return (juegos, totalSinFiltroValoracion);
         }
     }
 }
