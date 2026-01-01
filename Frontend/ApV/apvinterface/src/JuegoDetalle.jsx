@@ -116,8 +116,17 @@ export default function JuegoDetalle() {
           <div className="p-6">
             <h1 className="text-4xl font-bold text-white mb-4">{juego.gameName}</h1>
             
-            {/* Categorías y Fecha */}
+            {/* Categorías, Usuario y Fecha */}
             <div className="flex flex-wrap gap-4 mb-6">
+              <div className="flex items-center gap-2">
+                <span className="text-gray-400">Creado por:</span>
+                <button
+                  onClick={() => navigate(`/usuario/${juego.userId}/juegos`, { state: { userName: juego.userName } })}
+                  className="text-purple-400 hover:text-purple-300 font-semibold transition-colors underline"
+                >
+                  {juego.userName}
+                </button>
+              </div>
               <div className="flex items-center gap-2">
                 <span className="text-gray-400">Categorías:</span>
                 <div className="flex gap-2">
@@ -258,7 +267,7 @@ export default function JuegoDetalle() {
           error={errorValoraciones}
           usuario={usuario}
           onActualizado={handleValoracionActualizada}
-          onToggleLike={toggleLike}
+          onToggleLike={usuario ? toggleLike : undefined}
         />
       </main>
 

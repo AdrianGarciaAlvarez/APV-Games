@@ -83,6 +83,15 @@ function CabeceraUsuario() {
                 <button
                   onClick={() => {
                     setMenuAbierto(false)
+                    navigate('/historial')
+                  }}
+                  className="w-full text-left px-4 py-2 text-white hover:bg-gray-600 transition-colors"
+                >
+                  Historial
+                </button>
+                <button
+                  onClick={() => {
+                    setMenuAbierto(false)
                     navigate('/ajustes')
                   }}
                   className="w-full text-left px-4 py-2 text-white hover:bg-gray-600 transition-colors"

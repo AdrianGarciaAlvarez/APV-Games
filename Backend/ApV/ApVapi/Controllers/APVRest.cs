@@ -115,6 +115,8 @@ namespace APV.Controladores
                 return StatusCode(500, new { error = ex.Message });
             }
         }
+
+        
     }
     [Route("api/juegos")]
     [ApiController]
@@ -122,15 +124,18 @@ namespace APV.Controladores
     {
         private readonly IServicioJuegos _servicio;
         private readonly IServicioValoraciones _servicioValoraciones;
+        private readonly IServicioUsuarios _servicioUsuarios;
         private readonly ILogger<ControladorJuegos> _logger;
 
         public ControladorJuegos(
             IServicioJuegos servicio, 
             IServicioValoraciones servicioValoraciones,
+            IServicioUsuarios servicioUsuarios,
             ILogger<ControladorJuegos> logger)
         {
             _servicio = servicio;
             _servicioValoraciones = servicioValoraciones;
+            _servicioUsuarios = servicioUsuarios;
             _logger = logger;
         }  
 
@@ -193,6 +198,10 @@ namespace APV.Controladores
                 var juego = _servicio.Get(id);
                 if (juego == null) return NotFound();
 
+                // Obtener información del usuario
+                var usuario = _servicioUsuarios.Get(juego.UserId);
+                var userName = usuario.Nombre;
+
                 // Obtener imagen de portada solo si existe
                 string? coverImageBase64 = null;
                 if (!string.IsNullOrEmpty(juego.CoverImageKey))
@@ -220,6 +229,7 @@ namespace APV.Controladores
                     Description = juego.Description,
                     Size = juego.Size,
                     UserId = juego.UserId,
+                    UserName = userName,
                     Version = juego.Version,
                     FechaCreacion = juego.FechaCreacion,
                     Categorias = juego.Categorias.Select(c => c.ToString()).ToList(),
@@ -302,6 +312,12 @@ namespace APV.Controladores
             try
             {
                 var (stream, fileName, contentType) = await _servicio.DescargarJuego(id);
+                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (!string.IsNullOrWhiteSpace(usuarioId))
+                {
+                    try { _servicioUsuarios.AddDescargaToHistorial(usuarioId, id); }
+                    catch { /* no romper descarga por fallo de historial */ }
+                }
                 
                 return File(stream, contentType, fileName, enableRangeProcessing: true);
             }
@@ -440,6 +456,99 @@ namespace APV.Controladores
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al obtener juegos populares");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
+        [HttpGet("usuario/{userId}")]
+        public async Task<ActionResult<List<JuegoDto>>> GetJuegosPorUsuario(string userId)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(userId))
+                    return BadRequest("Se requiere el id de usuario");
+
+                var juegos = _servicio.MisJuegos(userId);
+
+                var juegosDto = new List<JuegoDto>();
+                foreach (var j in juegos)
+                {
+                    string? base64Image = null;
+                    if (!string.IsNullOrEmpty(j.CoverImageKey))
+                    {
+                        var coverImage = await _servicio.GetCoverImage(j.CoverImageKey);
+                        base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : null;
+                    }
+
+                    juegosDto.Add(new JuegoDto
+                    {
+                        Id = j.Id,
+                        GameName = j.GameName,
+                        NumeroDescargas = j.NumeroDescargas,
+                        ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2),
+                        CoverImageKey = string.IsNullOrEmpty(j.CoverImageKey) ? null : j.CoverImageKey,
+                        CoverImageBase64 = base64Image
+                    });
+                }
+
+                return Ok(juegosDto);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al obtener juegos por usuario");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
+        [HttpGet("historial/{userId}")]
+        [Authorize]
+        public async Task<ActionResult<List<JuegoDto>>> GetHistorialDescargas(string userId)
+        {
+            try
+            {
+                var usuarioIdToken = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(usuarioIdToken))
+                    return Unauthorized("No se pudo identificar al usuario");
+
+                if (!string.Equals(userId, usuarioIdToken, StringComparison.Ordinal))
+                    return Forbid();
+
+                var usuario = _servicioUsuarios.Get(userId);
+                if (usuario == null)
+                    return NotFound(new { error = "Usuario no encontrado" });
+
+                var historial = usuario.HistorialDescargas ?? new List<string>();
+                var idsOrdenados = historial.AsEnumerable().Reverse().ToList();
+
+                var juegosDto = new List<JuegoDto>();
+                foreach (var juegoId in idsOrdenados)
+                {
+                    var juego = _servicio.Get(juegoId);
+                    if (juego == null) continue;
+
+                    string? base64Image = null;
+                    if (!string.IsNullOrEmpty(juego.CoverImageKey))
+                    {
+                        var coverImage = await _servicio.GetCoverImage(juego.CoverImageKey);
+                        base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : null;
+                    }
+
+                    juegosDto.Add(new JuegoDto
+                    {
+                        Id = juego.Id,
+                        GameName = juego.GameName,
+                        NumeroDescargas = juego.NumeroDescargas,
+                        ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(juego.Id), 2),
+                        CoverImageKey = string.IsNullOrEmpty(juego.CoverImageKey) ? null : juego.CoverImageKey,
+                        CoverImageBase64 = base64Image
+                    });
+                }
+
+                return Ok(juegosDto);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al obtener historial de descargas");
                 return StatusCode(500, new { error = ex.Message });
             }
         }

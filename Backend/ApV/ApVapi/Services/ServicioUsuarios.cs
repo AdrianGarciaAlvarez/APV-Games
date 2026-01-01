@@ -15,6 +15,7 @@ namespace Servicio.Usuarios
         AuthResponseDto Login(string email, string password);
         Usuario Get(string id);
         void Update(string id, string newUsername,string newPassword,string newEmail);
+        void AddDescargaToHistorial(string usuarioId, string juegoId);
     }
 
     public class ServicioUsuarios : IServicioUsuarios
@@ -130,6 +131,28 @@ namespace Servicio.Usuarios
                 usuario.Nombre = newUsername;
             if (!string.IsNullOrWhiteSpace(newEmail))
                 usuario.Email = newEmail;
+            repositorio.Update(usuario);
+        }
+
+        public void AddDescargaToHistorial(string usuarioId, string juegoId)
+        {
+            if (string.IsNullOrWhiteSpace(usuarioId))
+                throw new ArgumentException("usuarioId no puede estar vacío", nameof(usuarioId));
+            if (string.IsNullOrWhiteSpace(juegoId))
+                throw new ArgumentException("juegoId no puede estar vacío", nameof(juegoId));
+
+            var usuario = repositorio.GetById(usuarioId);
+            if (usuario == null)
+                throw new KeyNotFoundException("Usuario no encontrado.");
+
+            // Añadir al final (comportamiento de cola FIFO max 10)
+            usuario.HistorialDescargas.Add(juegoId);
+            if (usuario.HistorialDescargas.Count > 10)
+            {
+                // Eliminar el más antiguo (primero)
+                usuario.HistorialDescargas.RemoveAt(0);
+            }
+
             repositorio.Update(usuario);
         }
     }

@@ -9,6 +9,7 @@ namespace Dto.Juegos
         public string Description { get; set; } = string.Empty;
         public double Size { get; set; }
         public string UserId { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
         public string Version { get; set; } = string.Empty;
         public DateTime FechaCreacion { get; set; }
         public List<string> Categorias { get; set; } = new();
