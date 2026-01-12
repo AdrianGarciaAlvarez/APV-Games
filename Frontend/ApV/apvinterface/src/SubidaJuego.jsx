@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from './contex/AuthContext'
 import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
 import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
+import SelectorCategorias from './components/SelectorCategorias'
 
 export default function SubidaJuego() {
   const navigate = useNavigate()
@@ -21,8 +22,6 @@ export default function SubidaJuego() {
   const [subiendo, setSubiendo] = useState(false)
   const fakeTimer = useRef(null)
   const imageInputRef = useRef(null)
-
-  const categoriasDisponibles = ['Accion', 'Terror', 'Aventura']
 
   const manejarCambio = (e) => {
     const { name, value } = e.target
@@ -88,17 +87,11 @@ export default function SubidaJuego() {
     }
   }
 
-  const manejarCategorias = (e) => {
-    const categoria = e.target.value
-    setFormulario((prev) => {
-      const categoriasActuales = prev.categorias.includes(categoria)
-        ? prev.categorias.filter(cat => cat !== categoria)
-        : [...prev.categorias, categoria]
-      return {
-        ...prev,
-        categorias: categoriasActuales,
-      }
-    })
+  const manejarCambioCategorias = (nuevasCategorias) => {
+    setFormulario((prev) => ({
+      ...prev,
+      categorias: nuevasCategorias,
+    }))
   }
 
   const manejarEnvio = async (e) => {
@@ -294,26 +287,12 @@ export default function SubidaJuego() {
               />
             </div>
 
-            <div>
-              <label className="block text-gray-300 mb-3">Categorías (selecciona al menos una)</label>
-              <div className="space-y-2">
-                {categoriasDisponibles.map((categoria) => (
-                  <div key={categoria} className="flex items-center">
-                    <input 
-                      type="checkbox"
-                      id={`categoria-${categoria}`}
-                      value={categoria}
-                      checked={formulario.categorias.includes(categoria)}
-                      onChange={manejarCategorias}
-                      className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500"
-                    />
-                    <label htmlFor={`categoria-${categoria}`} className="ml-2 text-gray-300">
-                      {categoria}
-                    </label>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <SelectorCategorias
+              categoriasSeleccionadas={formulario.categorias}
+              onCambio={manejarCambioCategorias}
+              requerido={true}
+              disabled={subiendo}
+            />
 
             <button 
               type="submit" 

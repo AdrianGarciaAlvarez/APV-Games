@@ -57,7 +57,8 @@ namespace Servicio.Usuarios
                 Token = token,
                 UserId = usuario.Id,
                 Nombre = usuario.Nombre,
-                Email = usuario.Email
+                Email = usuario.Email,
+                Role = usuario.Role.ToString()
             };
         }
 
@@ -78,7 +79,8 @@ namespace Servicio.Usuarios
                 Token = token,
                 UserId = usuario.Id,
                 Nombre = usuario.Nombre,
-                Email = usuario.Email
+                Email = usuario.Email,
+                Role = usuario.Role.ToString()
             };
         }
         

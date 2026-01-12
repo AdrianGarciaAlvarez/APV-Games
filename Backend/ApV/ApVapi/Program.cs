@@ -2,10 +2,16 @@ using MongoDB.Driver;
 using Modelo.GameFile;
 using Modelo.Usuario;
 using Modelo.Valoracion;
+using Modelo.Reporte;
+using Modelo.Notificacion;
 using Repositorio;
+using RepositorioReporte;
+using RepositorioNotificacion;
 using Servicio.Juegos;
 using Servicio.Usuarios;
 using Servicio.Valoraciones;
+using Servicio.Reportes;
+using Servicio.Notificaciones;
 using Amazon.S3;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Diagnostics;
@@ -94,16 +100,22 @@ builder.Services.AddSingleton<IAmazonS3>(sp =>
 builder.Services.AddSingleton<IRepositorioJuegos, RepositorioJuegos>();
 builder.Services.AddSingleton<IRepositorioValoraciones, RepositorioValoraciones>();
 builder.Services.AddScoped<IRepositorioUsuarios, RepositorioUsuarios>();
+builder.Services.AddScoped<IRepositorioReportes, RepositorioReportes>();
+builder.Services.AddScoped<IRepositorioNotificaciones, RepositorioNotificaciones>();
 
 // Mapear las interfaces genéricas a las específicas
 builder.Services.AddSingleton<IRepositorio<GameFile, string>>(sp => sp.GetRequiredService<IRepositorioJuegos>());
 builder.Services.AddSingleton<IRepositorio<Valoracion, string>>(sp => sp.GetRequiredService<IRepositorioValoraciones>());
 builder.Services.AddScoped<IRepositorio<Usuario, string>>(sp => sp.GetRequiredService<IRepositorioUsuarios>());
+builder.Services.AddScoped<IRepositorio<Report, string>>(sp => sp.GetRequiredService<IRepositorioReportes>());
+builder.Services.AddScoped<IRepositorio<Notification, string>>(sp => sp.GetRequiredService<IRepositorioNotificaciones>());
 
 // Servicios (orden correcto para inyección de dependencias)
 builder.Services.AddSingleton<IServicioValoraciones, ServicioValoraciones>();
 builder.Services.AddSingleton<IServicioJuegos, ServicioJuegos>();
 builder.Services.AddScoped<IServicioUsuarios, ServicioUsuarios>();
+builder.Services.AddScoped<IServicioReportes, ServicioReportes>();
+builder.Services.AddScoped<IServicioNotificaciones, ServicioNotificaciones>();
 
 // Añadir configuración de autenticación JWT
 builder.Services.AddAuthentication(options =>

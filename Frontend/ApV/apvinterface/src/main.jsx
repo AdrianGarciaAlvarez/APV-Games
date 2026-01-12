@@ -13,6 +13,8 @@ import JuegoDetalle from './JuegoDetalle'
 import EditarJuego from './EditarJuego'
 import JuegosUsuario from './JuegosUsuario'
 import Historial from './Historial'
+import AdminPanel from './AdminPanel'
+import AdminReporteDetalle from './AdminReporteDetalle'
 import { AuthProvider } from './contex/AuthContext'
 
 createRoot(document.getElementById('root')).render(
@@ -31,6 +33,8 @@ createRoot(document.getElementById('root')).render(
           <Route path="/juego/:id" element={<JuegoDetalle />} />
           <Route path="/editar-juego/:id" element={<EditarJuego />} />
           <Route path="/usuario/:userId/juegos" element={<JuegosUsuario />} />
+          <Route path="/admin" element={<AdminPanel />} />
+          <Route path="/admin/notificaciones/:id" element={<AdminReporteDetalle />} />
           <Route path="*" element={<div className="min-h-screen bg-gray-900 text-white flex items-center justify-center text-2xl">404 - Página no encontrada</div>} />
         </Routes>
       </BrowserRouter>

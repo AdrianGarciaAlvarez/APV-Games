@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 
 function CabeceraUsuario() {
   const navigate = useNavigate()
-  const { setUsuario } = useAuth()
+  const { setUsuario, esAdmin } = useAuth()
   const [menuAbierto, setMenuAbierto] = useState(false)
   const menuRef = useRef(null)
 
@@ -52,18 +52,30 @@ function CabeceraUsuario() {
           >
             Buscar
           </button>
-          <button
-            onClick={() => navigate('/mis-juegos')}
-            className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
-          >
-            Mis Juegos
-          </button>
-          <button
-            onClick={() => navigate('/subida')}
-            className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
-          >
-            Subir Juego
-          </button>
+          
+          {esAdmin ? (
+            <button
+              onClick={() => navigate('/admin')}
+              className="px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors font-semibold"
+            >
+              👤 Panel Admin
+            </button>
+          ) : (
+            <>
+              <button
+                onClick={() => navigate('/mis-juegos')}
+                className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
+              >
+                Mis Juegos
+              </button>
+              <button
+                onClick={() => navigate('/subida')}
+                className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
+              >
+                Subir Juego
+              </button>
+            </>
+          )}
           
           {/* Menú de usuario */}
           <div className="relative" ref={menuRef}>

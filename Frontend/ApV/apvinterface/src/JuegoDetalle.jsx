@@ -8,6 +8,7 @@ import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
 import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
 import placeholderImage from './assets/portadaDefecto.png'
 import ModalGenerico from './components/ModalGenerico'
+import ModalReportarJuego from './components/ModalReportarJuego'
 import { FormularioValoracion } from './components/Valoraciones/FormularioValoracion'
 import { ListaValoraciones } from './components/Valoraciones/ListaValoraciones'
 
@@ -19,6 +20,7 @@ export default function JuegoDetalle() {
   const { juego, loading, error } = useJuegoDetalle(id)
 
   const [mostrarFormularioValoracion, setMostrarFormularioValoracion] = useState(false)
+  const [mostrarModalReporte, setMostrarModalReporte] = useState(false)
 
   const formatearFecha = (fecha) => {
     return new Date(fecha).toLocaleDateString('es-ES', {
@@ -88,6 +90,7 @@ export default function JuegoDetalle() {
 
   const esPropietario = usuario && juego && usuario.userId === juego.userId
   // Evita mostrar el botón mientras se cargan las valoraciones
+  const puedeReportar = !!usuario && !esPropietario
   const puedeValorar = !!usuario && !loadingValoraciones && !haValoradoUsuario && !esPropietario
 
   return (
@@ -105,12 +108,21 @@ export default function JuegoDetalle() {
         {/* Portada y Nombre */}
         <div className="bg-gray-800 rounded-lg shadow-xl overflow-hidden mb-6">
           {coverImageUrl && (
-            <div className="w-full bg-gray-700 flex items-center justify-center" style={{ maxHeight: '600px' }}>
+            <div className="w-full bg-gray-700 flex items-center justify-center relative" style={{ maxHeight: '600px' }}>
               <img 
                 src={coverImageUrl} 
                 alt={juego.gameName}
                 className="w-full h-full max-h-[600px] object-contain bg-gray-900"
               />
+              {/* Botón para reportar el juego (solo usuarios no propietarios) */}
+              {puedeReportar && (
+                <button
+                  onClick={() => setMostrarModalReporte(true)}
+                  className="absolute top-4 right-4 px-4 py-2 bg-red-600/90 text-white rounded-lg hover:bg-red-700 transition-colors font-semibold shadow-lg backdrop-blur-sm"
+                >
+                  ⚠ Reportar
+                </button>
+              )}
             </div>
           )}
           <div className="p-6">
@@ -309,6 +321,14 @@ export default function JuegoDetalle() {
           </button>
         </div>
       </ModalGenerico>
+
+      {/* Modal de reporte */}
+      <ModalReportarJuego
+        visible={mostrarModalReporte}
+        onCerrar={() => setMostrarModalReporte(false)}
+        gameId={id}
+        gameName={juego?.gameName || ''}
+      />
     </div>
   )
 }

@@ -28,8 +28,11 @@ export const AuthProvider = ({ children }) => {
     setUsuarioState(value);
   };
 
+  // Helper para verificar si es admin
+  const esAdmin = usuario?.role === 'Admin';
+
   return (
-    <AuthContext.Provider value={{ usuario, setUsuario }}>
+    <AuthContext.Provider value={{ usuario, setUsuario, esAdmin }}>
       {children}
     </AuthContext.Provider>
   );

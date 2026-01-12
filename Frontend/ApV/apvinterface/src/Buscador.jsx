@@ -3,6 +3,7 @@ import { useAuth } from './contex/AuthContext'
 import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
 import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
 import ListaJuegos from './components/Juegos/ListaJuegos'
+import SelectorCategorias from './components/SelectorCategorias'
 
 function Buscador() {
   const { usuario } = useAuth()
@@ -15,7 +16,7 @@ function Buscador() {
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState('')
   const [valoracionMinima, setValoracionMinima] = useState('')
-  const [ordenarPor, setOrdenarPor] = useState('FechaCreacion')
+  const [ordenarPor, setOrdenarPor] = useState(0)
   const [ordenDescendente, setOrdenDescendente] = useState(true)
 
   const [resultados, setResultados] = useState([])
@@ -23,71 +24,27 @@ function Buscador() {
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState(null)
 
-  const categoriasDisponibles = useMemo(() => ['Accion', 'Terror', 'Aventura'], [])
   const ordenOpciones = useMemo(
     () => [
-      { value: 'FechaCreacion', label: 'Fecha de creación' },
-      { value: 'NumeroDescargas', label: 'Número de descargas' },
-      { value: 'Nombre', label: 'Nombre' },
-      { value: 'Tamaño', label: 'Tamaño' },
-      { value: 'Valoracion', label: 'Valoración' },
+      { value: 0, name: 'FechaCreacion', label: 'Fecha de creación' },
+      { value: 1, name: 'NumeroDescargas', label: 'Número de descargas' },
+      { value: 2, name: 'Nombre', label: 'Nombre' },
+      { value: 3, name: 'Tamaño', label: 'Tamaño' },
+      { value: 4, name: 'Valoracion', label: 'Valoración' },
     ],
     []
   )
 
-  const mapOrdenCampoToEnumValue = (value) => {
-    // OrdenCampo enum del backend: FechaCreacion=0, NumeroDescargas=1, Nombre=2, Tamaño=3, Valoracion=4
-    switch (value) {
-      case 'FechaCreacion':
-        return 0
-      case 'NumeroDescargas':
-        return 1
-      case 'Nombre':
-        return 2
-      case 'Tamaño':
-        return 3
-      case 'Valoracion':
-        return 4
-      default:
-        return 0
-    }
-  }
-
-  const mapCategoriaToEnumValue = (value) => {
-    // Categoria enum del backend (asumido): Accion=0, Terror=1, Aventura=2
-    // Si en tu backend el orden es distinto, ajusta estos valores.
-    switch (value) {
-      case 'Accion':
-        return 0
-      case 'Terror':
-        return 1
-      case 'Aventura':
-        return 2
-      default:
-        return null
-    }
-  }
-
-  const toggleCategoria = (categoria) => {
-    setCategorias((prev) =>
-      prev.includes(categoria) ? prev.filter((c) => c !== categoria) : [...prev, categoria]
-    )
-  }
-
   const buildPayload = () => {
-    const categoriasEnum = categorias
-      .map(mapCategoriaToEnumValue)
-      .filter((v) => typeof v === 'number' && !Number.isNaN(v))
-
     const payload = {
       Texto: termino.trim() || null,
-      Categorias: categoriasEnum.length > 0 ? categoriasEnum : null,
+      Categorias: categorias.length > 0 ? categorias : null,
       TamañoMinMB: tamanioMinMB === '' ? null : Number(tamanioMinMB),
       TamañoMaxMB: tamanioMaxMB === '' ? null : Number(tamanioMaxMB),
       FechaDesde: fechaDesde === '' ? null : fechaDesde,
       FechaHasta: fechaHasta === '' ? null : fechaHasta,
       ValoracionMinima: valoracionMinima === '' ? null : Number(valoracionMinima),
-      OrdenarPor: mapOrdenCampoToEnumValue(ordenarPor),
+      OrdenarPor: Number(ordenarPor),
       OrdenDescendente: ordenDescendente,
       Pagina: 1,
       TamañoPagina: 20,
@@ -195,23 +152,12 @@ function Buscador() {
             {mostrarFiltros && (
               <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <p className="text-gray-300 font-semibold mb-2">Categorías</p>
-                  <div className="flex flex-wrap gap-3">
-                    {categoriasDisponibles.map((cat) => (
-                      <label
-                        key={cat}
-                        className="flex items-center gap-2 px-3 py-2 bg-gray-700 rounded-lg text-gray-200 cursor-pointer hover:bg-gray-600 transition-colors"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={categorias.includes(cat)}
-                          onChange={() => toggleCategoria(cat)}
-                          className="accent-blue-500"
-                        />
-                        <span>{cat}</span>
-                      </label>
-                    ))}
-                  </div>
+                  <SelectorCategorias
+                    categoriasSeleccionadas={categorias}
+                    onCambio={setCategorias}
+                    requerido={false}
+                    disabled={cargando}
+                  />
                 </div>
 
                 <div>
@@ -282,7 +228,7 @@ function Buscador() {
                   <p className="text-gray-300 font-semibold mb-2">Ordenar por</p>
                   <select
                     value={ordenarPor}
-                    onChange={(e) => setOrdenarPor(e.target.value)}
+                    onChange={(e) => setOrdenarPor(Number(e.target.value))}
                     className="w-full px-4 py-3 bg-gray-900 text-white rounded-lg border border-gray-700 focus:outline-none focus:border-blue-500"
                   >
                     {ordenOpciones.map((o) => (

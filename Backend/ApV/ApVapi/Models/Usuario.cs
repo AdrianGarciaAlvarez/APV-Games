@@ -3,6 +3,12 @@ using MongoDB.Bson.Serialization.Attributes;
 
 namespace Modelo.Usuario
 {
+    public enum UserRole
+    {
+        User,
+        Admin
+    }
+
     public class Usuario
     {
         [BsonId]
@@ -16,6 +22,10 @@ namespace Modelo.Usuario
         // Historial de las últimas 10 descargas (IDs de juegos)
         [BsonRepresentation(BsonType.ObjectId)]
         public List<string> HistorialDescargas { get; set; } = new();
+
+        // Rol del usuario
+        [BsonRepresentation(BsonType.String)]
+        public UserRole Role { get; set; } = UserRole.User;
     }
 }
 

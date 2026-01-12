@@ -29,7 +29,8 @@ namespace Servicio.Juegos
 
         GameFile Get(string id);
         void Remove(string id);
-        List<GameFile> GetTop5MasDescargados();
+        List<GameFile> GetTopMasDescargados();
+        List<GameFile> GetTopMasValorados();
         List<GameFile> MisJuegos(string userId);
         Task<byte[]> GetCoverImage(string coverImageKey);
         Task<List<byte[]>> GetGalleryImages(List<string> galleryImageKeys);
@@ -44,6 +45,7 @@ namespace Servicio.Juegos
         private string _bucket = string.Empty;
         private IConfiguration _cfg;
         private IServicioValoraciones _servicioValoraciones;
+        private const int TOP_GAMES_COUNT = 5;
 
         public ServicioJuegos(
             IRepositorioJuegos repositorio, 
@@ -280,14 +282,23 @@ namespace Servicio.Juegos
             _repositorio.Delete(juego);
         }
 
-        public List<GameFile> GetTop5MasDescargados()
+        public List<GameFile> GetTopMasDescargados()
         {
-            return _repositorio.GetTopDownloaded(5);
+            return _repositorio.GetTopDownloaded(TOP_GAMES_COUNT);
         }
 
         public List<GameFile> MisJuegos(string userId)
         {
             return _repositorio.GetByUserId(userId);
+        }
+
+        public List<GameFile> GetTopMasValorados()
+        {
+            var todosLosJuegos = _repositorio.GetAll();
+            return todosLosJuegos
+                .OrderByDescending(j => _servicioValoraciones.GetPuntuacionMedia(j.Id))
+                .Take(TOP_GAMES_COUNT)
+                .ToList();
         }
 
 #pragma warning disable CS8613 // Nullability of reference types in return type doesn't match implicitly implemented member.
@@ -375,6 +386,20 @@ namespace Servicio.Juegos
                 ? filtros.TamañoMaxMB.Value * 1024 * 1024 
                 : null;
 
+            // Convertir categorías de strings a enums
+            List<Categoria>? categoriasEnum = null;
+            if (filtros.Categorias != null && filtros.Categorias.Any())
+            {
+                try
+                {
+                    categoriasEnum = CategoriaExtensions.ParseList(filtros.Categorias);
+                }
+                catch (ArgumentException ex)
+                {
+                    throw new ArgumentException($"Error en categorías: {ex.Message}");
+                }
+            }
+
             // Si hay filtro de valoración, obtener más resultados para filtrar después
             int skip = (filtros.Pagina - 1) * filtros.TamañoPagina;
             int limit = filtros.TamañoPagina;
@@ -391,7 +416,7 @@ namespace Servicio.Juegos
 
             var (juegos, totalSinFiltroValoracion) = _repositorio.BuscarJuegos(
                 filtros.Texto,
-                filtros.Categorias,
+                categoriasEnum,
                 filtros.UsuarioId,
                 tamañoMinBytes,
                 tamañoMaxBytes,

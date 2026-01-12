@@ -18,7 +18,7 @@ namespace Dto.subida
 
     public string Descripcion { get; set; } = string.Empty;
 
-    public List<Categoria> Categorias { get; set; } = new();
+    public List<string> Categorias { get; set; } = new();
     }
  
 }

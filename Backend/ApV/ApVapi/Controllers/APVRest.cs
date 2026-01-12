@@ -156,31 +156,27 @@ namespace APV.Controladores
                 if (string.IsNullOrEmpty(usuarioId))
                     return Unauthorized("No se pudo identificar al usuario");
 
-                var categoriasEnum = new List<Categoria>();
-                foreach (var cat in dto.Categorias)
+                try
                 {
-                    if (Enum.TryParse<Categoria>(cat.ToString(), ignoreCase: true, out var categoria))
-                    {
-                        categoriasEnum.Add(categoria);
-                    }
-                    else
-                    {
-                        return BadRequest($"Categoría inválida: {cat}");
-                    }
+                    var categoriasEnum = CategoriaExtensions.ParseList(dto.Categorias);
+
+                    var id = await _servicio.SubirJuego(
+                        dto.Archivo.OpenReadStream(),
+                        dto.Archivo.FileName,
+                        dto.Descripcion,
+                        dto.NombreJuego,
+                        usuarioId, 
+                        dto.Version,
+                        categoriasEnum,
+                        dto.CoverImage
+                    );
+
+                    return CreatedAtRoute("getJuego", new { id }, new { id });
                 }
-
-                var id = await _servicio.SubirJuego(
-                    dto.Archivo.OpenReadStream(),
-                    dto.Archivo.FileName,
-                    dto.Descripcion,
-                    dto.NombreJuego,
-                    usuarioId, 
-                    dto.Version,
-                    categoriasEnum,
-                    dto.CoverImage
-                );
-
-                return CreatedAtRoute("getJuego", new { id }, new { id });
+                catch (ArgumentException ex)
+                {
+                    return BadRequest(new { error = ex.Message });
+                }
             }
             catch (Exception ex)
             {
@@ -423,12 +419,31 @@ namespace APV.Controladores
             }
         }
 
+        [HttpGet("categorias")]
+        public ActionResult<List<string>> GetCategorias()
+        {
+            try
+            {
+                var categorias = Enum.GetValues(typeof(Categoria))
+                    .Cast<Categoria>()
+                    .Select(c => c.ToString())
+                    .ToList();
+                
+                return Ok(categorias);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al obtener categorías");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
         [HttpGet("populares")]
         public async Task<ActionResult<List<JuegoDto>>> GetJuegosPopulares()
         {
             try
             {
-                var juegos = _servicio.GetTop5MasDescargados();
+                var juegos = _servicio.GetTopMasDescargados();
                 
                 var juegosDto = new List<JuegoDto>();
                 foreach (var j in juegos)
@@ -456,6 +471,43 @@ namespace APV.Controladores
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al obtener juegos populares");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
+        [HttpGet("mejor-valorados")]
+        public async Task<ActionResult<List<JuegoDto>>> GetJuegosMejorValorados()
+        {
+            try
+            {
+                var juegos = _servicio.GetTopMasValorados();
+                
+                var juegosDto = new List<JuegoDto>();
+                foreach (var j in juegos)
+                {
+                    string? base64Image = null;
+                    if (!string.IsNullOrEmpty(j.CoverImageKey))
+                    {
+                        var coverImage = await _servicio.GetCoverImage(j.CoverImageKey);
+                        base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : null;
+                    }
+                    
+                    juegosDto.Add(new JuegoDto
+                    {
+                        Id = j.Id,
+                        GameName = j.GameName,
+                        NumeroDescargas = j.NumeroDescargas,
+                        ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2),
+                        CoverImageKey = string.IsNullOrEmpty(j.CoverImageKey) ? null : j.CoverImageKey,
+                        CoverImageBase64 = base64Image
+                    });
+                }
+
+                return Ok(juegosDto);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al obtener juegos mejor valorados");
                 return StatusCode(500, new { error = ex.Message });
             }
         }

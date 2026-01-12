@@ -8,7 +8,7 @@ namespace Dto.Juegos
         public string? Texto { get; set; }
         
         // Filtros específicos
-        public List<Categoria>? Categorias { get; set; }
+        public List<string>? Categorias { get; set; }
         public string? UsuarioId { get; set; }
         public double? TamañoMinMB { get; set; }
         public double? TamañoMaxMB { get; set; }
