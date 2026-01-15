@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { useAuth } from './contex/AuthContext'
-import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
-import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
-import ListaJuegos from './components/Juegos/ListaJuegos'
-import SelectorCategorias from './components/SelectorCategorias'
+import { useAuth } from '../contex/AuthContext'
+import CabeceraInvitado from '../components/Cabecera/CabeceraInvitado'
+import CabeceraUsuario from '../components/Cabecera/CabeceraUsuario'
+import ListaJuegos from '../components/Juegos/ListaJuegos'
+import SelectorCategorias from '../components/SelectorCategorias'
 
 function Buscador() {
   const { usuario } = useAuth()

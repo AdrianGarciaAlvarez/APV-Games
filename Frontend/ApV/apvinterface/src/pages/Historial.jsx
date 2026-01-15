@@ -1,8 +1,8 @@
-import { useAuth } from './contex/AuthContext'
-import { useHistorialDescargas } from './hooks/useHistorialDescargas'
-import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
-import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
-import ListaJuegos from './components/Juegos/ListaJuegos'
+import { useAuth } from '../contex/AuthContext'
+import { useHistorialDescargas } from '../hooks/useHistorialDescargas'
+import CabeceraUsuario from '../components/Cabecera/CabeceraUsuario'
+import CabeceraInvitado from '../components/Cabecera/CabeceraInvitado'
+import ListaJuegos from '../components/Juegos/ListaJuegos'
 
 export default function Historial() {
   const { usuario } = useAuth()

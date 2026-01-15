@@ -97,7 +97,7 @@ namespace APV.Controladores
                 var authError = this.ValidateAuthentication(out var usuarioIdToken);
                 if (authError != null) return authError;
 
-                var ownershipError = this.ValidateOwnership(dto.Id);
+                var ownershipError = this.ValidatePropietario(dto.Id);
                 if (ownershipError != null) return ownershipError;
 
                 _servicio.Update(dto.Id, dto.Nombre, dto.Password,dto.Email);
@@ -252,6 +252,13 @@ namespace APV.Controladores
                 var authError = this.ValidateAuthentication(out var usuarioId);
                 if (authError != null) return authError;
 
+                var juego = _servicio.Get(id);
+                if (juego == null)
+                    return NotFound(new { error = "Juego no encontrado" });
+
+                var ownershipError = this.ValidatePropietario(juego.UserId);
+                if (ownershipError != null) return ownershipError;
+
                 await _servicio.AddGalleryImages(id, images, usuarioId);
                 return NoContent();
             }
@@ -278,6 +285,13 @@ namespace APV.Controladores
 
                 var authError = this.ValidateAuthentication(out var usuarioId);
                 if (authError != null) return authError;
+
+                var juego = _servicio.Get(id);
+                if (juego == null)
+                    return NotFound(new { error = "Juego no encontrado" });
+
+                var ownershipError = this.ValidatePropietario(juego.UserId);
+                if (ownershipError != null) return ownershipError;
 
                 await _servicio.AddTrailer(id, trailer, usuarioId);
                 return NoContent();
@@ -337,6 +351,13 @@ namespace APV.Controladores
                 var authError = this.ValidateAuthentication(out var usuarioId);
                 if (authError != null) return authError;
 
+                var juego = _servicio.Get(id);
+                if (juego == null)
+                    return NotFound(new { error = "Juego no encontrado" });
+
+                var ownershipError = this.ValidatePropietario(juego.UserId);
+                if (ownershipError != null) return ownershipError;
+
                 await _servicio.UpdateGameInfo(id, dto.GameName, dto.Description, usuarioId);
                 return NoContent();
             }
@@ -367,6 +388,13 @@ namespace APV.Controladores
                 var authError = this.ValidateAuthentication(out var usuarioId);
                 if (authError != null) return authError;
 
+                var juego = _servicio.Get(id);
+                if (juego == null)
+                    return NotFound(new { error = "Juego no encontrado" });
+
+                var ownershipError = this.ValidatePropietario(juego.UserId);
+                if (ownershipError != null) return ownershipError;
+
                 await _servicio.UpdateGameFile(id, dto.Archivo, dto.Version, usuarioId);
                 return NoContent();
             }
@@ -396,6 +424,13 @@ namespace APV.Controladores
                 
                 var authError = this.ValidateAuthentication(out var usuarioId);
                 if (authError != null) return authError;
+
+                var juego = _servicio.Get(id);
+                if (juego == null)
+                    return NotFound(new { error = "Juego no encontrado" });
+
+                var ownershipError = this.ValidatePropietario(juego.UserId);
+                if (ownershipError != null) return ownershipError;
 
                 await _servicio.UpdateCoverImage(id, dto.Portada, usuarioId);
                 return NoContent();
@@ -491,7 +526,7 @@ namespace APV.Controladores
         {
             try
             {
-                var ownershipError = this.ValidateOwnership(userId);
+                var ownershipError = this.ValidatePropietario(userId);
                 if (ownershipError != null) return ownershipError;
 
                 var usuario = _servicioUsuarios.Get(userId);
@@ -522,7 +557,7 @@ namespace APV.Controladores
         {
             try
             {
-                var ownershipError = this.ValidateOwnership(userId);
+                var ownershipError = this.ValidatePropietario(userId);
                 if (ownershipError != null) return ownershipError;
 
                 var juegos = _servicio.MisJuegos(userId);
@@ -562,6 +597,34 @@ namespace APV.Controladores
                 return StatusCode(500, new { error = ex.Message });
             }
         }
+
+        [HttpDelete("{id}")]
+        [Authorize]
+        public IActionResult EliminarJuego(string id)
+        {
+            try
+            {
+                var authError = this.ValidateAuthentication(out var usuarioId);
+                if (authError != null) return authError;
+
+                var juego = _servicio.Get(id);
+                if (juego == null)
+                    return NotFound(new { error = "Juego no encontrado" });
+
+                var ownershipError = this.ValidatePropietario(juego.UserId);
+                if (ownershipError != null) return ownershipError;
+
+                _servicio.Remove(id);
+                _logger.LogInformation($"Usuario {usuarioId} eliminó el juego {id}");
+                
+                return NoContent();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al eliminar juego");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
     }
 
     [Route("api/valoraciones")]
@@ -583,7 +646,7 @@ namespace APV.Controladores
         {
             try
             {
-                var ownershipError = this.ValidateOwnership(dto.UsuarioId);
+                var ownershipError = this.ValidatePropietario(dto.UsuarioId);
                 if (ownershipError != null) return ownershipError;
 
                 var id = await _servicio.AddValoracion(
@@ -668,7 +731,7 @@ namespace APV.Controladores
                 if (valoracion == null)
                     return NotFound(new { error = "Valoración no encontrada" });
 
-                var ownershipError = this.ValidateOwnership(valoracion.UsuarioId);
+                var ownershipError = this.ValidatePropietario(valoracion.UsuarioId);
                 if (ownershipError != null) return ownershipError;
 
                 await _servicio.DeleteValoracion(id);
@@ -697,7 +760,7 @@ namespace APV.Controladores
                 if (valoracion == null)
                     return NotFound(new { error = "Valoración no encontrada" });
 
-                var ownershipError = this.ValidateOwnership(valoracion.UsuarioId);
+                var ownershipError = this.ValidatePropietario(valoracion.UsuarioId);
                 if (ownershipError != null) 
                     return Forbid("No eres el propietario de la valoracion");
 

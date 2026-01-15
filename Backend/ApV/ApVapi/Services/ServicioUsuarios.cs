@@ -94,13 +94,13 @@ namespace Servicio.Usuarios
             var issuer = configuration["Jwt:Issuer"];
             var audience = configuration["Jwt:Audience"];
 
-            var claims = new[]
-            {
+            var claims = new[] {
                 new Claim(ClaimTypes.NameIdentifier, usuario.Id ?? string.Empty),
                 new Claim(ClaimTypes.Name, usuario.Nombre ?? string.Empty),
-                new Claim(ClaimTypes.Email, usuario.Email ?? string.Empty)
+                new Claim(ClaimTypes.Email, usuario.Email ?? string.Empty),
+                new Claim(ClaimTypes.Role, usuario.Role.ToString()),
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
             };
-
             var symmetricKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key));
             var creds = new SigningCredentials(symmetricKey, SecurityAlgorithms.HmacSha256);
 
@@ -108,7 +108,8 @@ namespace Servicio.Usuarios
                 issuer: issuer,
                 audience: audience,
                 claims: claims,
-                expires: DateTime.UtcNow.AddDays(7),
+                notBefore: DateTime.UtcNow,
+                expires: DateTime.UtcNow.AddMinutes(60), 
                 signingCredentials: creds
             );
 

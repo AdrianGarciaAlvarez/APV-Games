@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
 import { useAuth } from '../../contex/AuthContext'
 import { useNavigate } from 'react-router-dom'
+import logo from '../../assets/logo.png'
+import imagenUsuario from '../../assets/usuario.jpg'
 
 function CabeceraUsuario() {
   const navigate = useNavigate()
@@ -38,12 +40,12 @@ function CabeceraUsuario() {
   return (
     <header className="bg-gray-800 shadow-lg">
       <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-        <h1 
-          className="text-2xl font-bold text-white cursor-pointer hover:text-gray-300 transition-colors"
+        <img 
+          src={logo}
+          alt="APV Games"
+          className="h-12 sm:h-16 md:h-20 cursor-pointer hover:opacity-80 transition-opacity"
           onClick={() => navigate('/')}
-        >
-          APV Games
-        </h1>
+        />
         
         <div className="flex gap-4 items-center">
           <button
@@ -84,7 +86,7 @@ function CabeceraUsuario() {
               className="w-10 h-10 rounded-full overflow-hidden border-2 border-gray-600 hover:border-gray-400 transition-colors"
             >
               <img 
-                src="https://upload.wikimedia.org/wikipedia/commons/a/a7/React-icon.svg" 
+                src={imagenUsuario} 
                 alt="Usuario"
                 className="w-full h-full object-cover bg-gray-700"
               />

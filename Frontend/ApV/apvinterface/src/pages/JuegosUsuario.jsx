@@ -1,9 +1,9 @@
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { useAuth } from './contex/AuthContext'
-import { useJuegosUsuario } from './hooks/useJuegosUsuario'
-import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
-import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
-import ListaJuegos from './components/Juegos/ListaJuegos'
+import { useAuth } from '../contex/AuthContext'
+import { useJuegosUsuario } from '../hooks/useJuegosUsuario'
+import CabeceraUsuario from '../components/Cabecera/CabeceraUsuario'
+import CabeceraInvitado from '../components/Cabecera/CabeceraInvitado'
+import ListaJuegos from '../components/Juegos/ListaJuegos'
 
 export default function JuegosUsuario() {
   const { userId } = useParams()

@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from './contex/AuthContext'
-import { useNotificacionesAdmin } from './hooks/useNotificacionesAdmin'
-import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
+import { useAuth } from '../contex/AuthContext'
+import { useNotificacionesAdmin } from '../hooks/useNotificacionesAdmin'
+import CabeceraUsuario from '../components/Cabecera/CabeceraUsuario'
 import { useEffect, useState } from 'react'
 
 const ESTADO_LABELS = {

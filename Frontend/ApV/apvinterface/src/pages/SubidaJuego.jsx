@@ -1,9 +1,9 @@
 import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from './contex/AuthContext'
-import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
-import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
-import SelectorCategorias from './components/SelectorCategorias'
+import { useAuth } from '../contex/AuthContext'
+import CabeceraInvitado from '../components/Cabecera/CabeceraInvitado'
+import CabeceraUsuario from '../components/Cabecera/CabeceraUsuario'
+import SelectorCategorias from '../components/SelectorCategorias'
 
 export default function SubidaJuego() {
   const navigate = useNavigate()

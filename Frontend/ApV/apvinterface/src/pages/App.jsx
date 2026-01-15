@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
-import { useAuth } from './contex/AuthContext'
-import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
-import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
-import ListaJuegos from './components/Juegos/ListaJuegos'
-import Footer from './components/Footer'
-import { useJuegosMejorValorados } from './hooks/useJuegosMejorValorados'
+import { useAuth } from '../contex/AuthContext'
+import CabeceraInvitado from '../components/Cabecera/CabeceraInvitado'
+import CabeceraUsuario from '../components/Cabecera/CabeceraUsuario'
+import ListaJuegos from '../components/Juegos/ListaJuegos'
+import Footer from '../components/Footer'
+import { useJuegosMejorValorados } from '../hooks/useJuegosMejorValorados'
 
 function App() {
   const { usuario } = useAuth()

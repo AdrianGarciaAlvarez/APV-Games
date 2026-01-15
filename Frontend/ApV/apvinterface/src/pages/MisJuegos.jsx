@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
-import { useAuth } from './contex/AuthContext'
-import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
-import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
-import ListaJuegos from './components/Juegos/ListaJuegos'
+import { useAuth } from '../contex/AuthContext'
+import CabeceraUsuario from '../components/Cabecera/CabeceraUsuario'
+import CabeceraInvitado from '../components/Cabecera/CabeceraInvitado'
+import ListaJuegos from '../components/Juegos/ListaJuegos'
 
 export default function MisJuegos() {
   const { usuario } = useAuth()

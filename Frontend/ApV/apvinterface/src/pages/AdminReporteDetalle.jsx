@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useAuth } from './contex/AuthContext'
-import { useNotificacionDetalle } from './hooks/useNotificacionesAdmin'
-import { useGestionReportes } from './hooks/useGestionReportes'
-import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
-import ModalGenerico from './components/ModalGenerico'
+import { useAuth } from '../contex/AuthContext'
+import { useNotificacionDetalle } from '../hooks/useNotificacionesAdmin'
+import { useGestionReportes } from '../hooks/useGestionReportes'
+import CabeceraUsuario from '../components/Cabecera/CabeceraUsuario'
+import ModalGenerico from '../components/ModalGenerico'
 
 const ESTADO_REPORTE_LABELS = {
   Pendiente: { label: 'Pendiente', color: 'bg-gray-600' },

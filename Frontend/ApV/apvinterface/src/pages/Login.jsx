@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { useAuth } from './contex/AuthContext'
-import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
+import { useAuth } from '../contex/AuthContext'
+import CabeceraInvitado from '../components/Cabecera/CabeceraInvitado'
 
 export default function Login() {
   const [email, setEmail] = useState('')

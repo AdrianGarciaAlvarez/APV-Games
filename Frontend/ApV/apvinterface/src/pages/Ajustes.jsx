@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from './contex/AuthContext'
-import CabeceraUsuario from './components/Cabecera/CabeceraUsuario'
-import CabeceraInvitado from './components/Cabecera/CabeceraInvitado'
-import CampoEditable from './components/CampoEditable'
-import NotificacionExito from './components/NotificacionExito'
+import { useAuth } from '../contex/AuthContext'
+import CabeceraUsuario from '../components/Cabecera/CabeceraUsuario'
+import CabeceraInvitado from '../components/Cabecera/CabeceraInvitado'
+import CampoEditable from '../components/CampoEditable'
+import NotificacionExito from '../components/NotificacionExito'
 
 export default function Ajustes() {
   const { usuario, setUsuario } = useAuth()

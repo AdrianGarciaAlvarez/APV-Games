@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import logo from '../../assets/logo.png'
 
 function CabeceraInvitado() {
   const navigate = useNavigate()
@@ -6,12 +7,12 @@ function CabeceraInvitado() {
   return (
     <header className="bg-gray-800 shadow-lg">
       <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-        <h1 
-          className="text-2xl font-bold text-white cursor-pointer hover:text-gray-300 transition-colors"
+        <img 
+          src={logo}
+          alt="APV Games"
+          className="h-12 sm:h-16 md:h-20 cursor-pointer hover:opacity-80 transition-opacity"
           onClick={() => navigate('/')}
-        >
-          APV Games
-        </h1>
+        />
         
         <div className="flex gap-4">
           <button
