@@ -1,16 +1,18 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 using Servicio.Usuarios;
 using Servicio.Juegos;
+using Servicio.Valoraciones;
 using Modelo.Usuario;
 using Modelo.GameFile;
+using Modelo.Valoracion;
 using Dto.subida;
 using Dto.Usuario;
 using Dto.Juegos;
 using Dto.Valoracion;
-using Microsoft.AspNetCore.Authorization;
-using Servicio.Valoraciones;
-using Modelo.Valoracion;
+using APV.Helpers;
 
 namespace APV.Controladores
 {
@@ -92,12 +94,11 @@ namespace APV.Controladores
         {
             try
             {
-                var usuarioIdToken = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioIdToken))
-                    return Unauthorized("No se pudo identificar al usuario");
+                var authError = this.ValidateAuthentication(out var usuarioIdToken);
+                if (authError != null) return authError;
 
-                if (string.IsNullOrWhiteSpace(dto.Id) || !string.Equals(dto.Id, usuarioIdToken, StringComparison.Ordinal))
-                    return Forbid();
+                var ownershipError = this.ValidateOwnership(dto.Id);
+                if (ownershipError != null) return ownershipError;
 
                 _servicio.Update(dto.Id, dto.Nombre, dto.Password,dto.Email);
                 return NoContent();
@@ -151,10 +152,8 @@ namespace APV.Controladores
 
                 _logger.LogInformation($"Archivo recibido: {dto.Archivo.FileName}, Tamaño: {dto.Archivo.Length} bytes");
 
-                
-                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
-                    return Unauthorized("No se pudo identificar al usuario");
+                var authError = this.ValidateAuthentication(out var usuarioId);
+                if (authError != null) return authError;
 
                 try
                 {
@@ -199,24 +198,16 @@ namespace APV.Controladores
                 var userName = usuario.Nombre;
 
                 // Obtener imagen de portada solo si existe
-                string? coverImageBase64 = null;
-                if (!string.IsNullOrEmpty(juego.CoverImageKey))
-                {
-                    var coverImage = await _servicio.GetCoverImage(juego.CoverImageKey);
-                    coverImageBase64 = coverImage != null ? Convert.ToBase64String(coverImage) : null;
-                }
+                var coverImage = await _servicio.GetCoverImage(juego.CoverImageKey);
+                var coverImageBase64 = ImageHelper.ToBase64OrNull(coverImage);
 
                 // Obtener imágenes de galería
                 var galleryImages = await _servicio.GetGalleryImages(juego.GalleryImageKeys);
                 var galleryImagesBase64 = galleryImages.Select(img => Convert.ToBase64String(img)).ToList();
 
                 // Obtener video trailer solo si existe
-                string? trailerVideoBase64 = null;
-                if (!string.IsNullOrEmpty(juego.TrailerVideoKey))
-                {
-                    var trailerVideo = await _servicio.GetTrailerVideo(juego.TrailerVideoKey);
-                    trailerVideoBase64 = trailerVideo != null ? Convert.ToBase64String(trailerVideo) : null;
-                }
+                var trailerVideo = await _servicio.GetTrailerVideo(juego.TrailerVideoKey);
+                var trailerVideoBase64 = ImageHelper.ToBase64OrNull(trailerVideo);
 
                 var juegoDto = new JuegoCompletoDto
                 {
@@ -229,11 +220,11 @@ namespace APV.Controladores
                     Version = juego.Version,
                     FechaCreacion = juego.FechaCreacion,
                     Categorias = juego.Categorias.Select(c => c.ToString()).ToList(),
-                    CoverImageKey = string.IsNullOrEmpty(juego.CoverImageKey) ? null : juego.CoverImageKey,
+                    CoverImageKey = ImageHelper.GetImageKeyOrNull(juego.CoverImageKey),
                     CoverImageBase64 = coverImageBase64,
                     GalleryImageKeys = juego.GalleryImageKeys,
                     GalleryImagesBase64 = galleryImagesBase64,
-                    TrailerVideoKey = string.IsNullOrEmpty(juego.TrailerVideoKey) ? null : juego.TrailerVideoKey,
+                    TrailerVideoKey = ImageHelper.GetImageKeyOrNull(juego.TrailerVideoKey),
                     TrailerVideoBase64 = trailerVideoBase64,
                     NumeroDescargas = juego.NumeroDescargas,
                     ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(juego.Id), 2)
@@ -255,11 +246,11 @@ namespace APV.Controladores
         {
             try
             {
-                if (images == null || images.Count == 0) return BadRequest("No images provided");
+                if (images == null || images.Count == 0) 
+                    return BadRequest("No images provided");
 
-                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
-                    return Unauthorized("No se pudo identificar al usuario");
+                var authError = this.ValidateAuthentication(out var usuarioId);
+                if (authError != null) return authError;
 
                 await _servicio.AddGalleryImages(id, images, usuarioId);
                 return NoContent();
@@ -282,11 +273,11 @@ namespace APV.Controladores
         {
             try
             {
-                if (trailer == null) return BadRequest("No trailer provided");
+                if (trailer == null) 
+                    return BadRequest("No trailer provided");
 
-                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
-                    return Unauthorized("No se pudo identificar al usuario");
+                var authError = this.ValidateAuthentication(out var usuarioId);
+                if (authError != null) return authError;
 
                 await _servicio.AddTrailer(id, trailer, usuarioId);
                 return NoContent();
@@ -308,11 +299,19 @@ namespace APV.Controladores
             try
             {
                 var (stream, fileName, contentType) = await _servicio.DescargarJuego(id);
-                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                
+                // Intentar agregar al historial si el usuario está autenticado
+                var usuarioId = this.GetCurrentUserId();
                 if (!string.IsNullOrWhiteSpace(usuarioId))
                 {
-                    try { _servicioUsuarios.AddDescargaToHistorial(usuarioId, id); }
-                    catch { /* no romper descarga por fallo de historial */ }
+                    try 
+                    { 
+                        _servicioUsuarios.AddDescargaToHistorial(usuarioId, id); 
+                    }
+                    catch 
+                    { 
+                        // No romper descarga por fallo de historial
+                    }
                 }
                 
                 return File(stream, contentType, fileName, enableRangeProcessing: true);
@@ -335,9 +334,8 @@ namespace APV.Controladores
         {
             try
             {
-                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
-                    return Unauthorized("No se pudo identificar al usuario");
+                var authError = this.ValidateAuthentication(out var usuarioId);
+                if (authError != null) return authError;
 
                 await _servicio.UpdateGameInfo(id, dto.GameName, dto.Description, usuarioId);
                 return NoContent();
@@ -366,9 +364,8 @@ namespace APV.Controladores
                 if (dto?.Archivo == null)
                     return BadRequest("No se recibió archivo");
 
-                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
-                    return Unauthorized("No se pudo identificar al usuario");
+                var authError = this.ValidateAuthentication(out var usuarioId);
+                if (authError != null) return authError;
 
                 await _servicio.UpdateGameFile(id, dto.Archivo, dto.Version, usuarioId);
                 return NoContent();
@@ -394,12 +391,11 @@ namespace APV.Controladores
         {
             try
             {
-                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
-                    return Unauthorized("No se pudo identificar al usuario");
-
                 if (dto?.Portada == null)
                     return BadRequest("No se recibió la portada");
+                
+                var authError = this.ValidateAuthentication(out var usuarioId);
+                if (authError != null) return authError;
 
                 await _servicio.UpdateCoverImage(id, dto.Portada, usuarioId);
                 return NoContent();
@@ -444,28 +440,7 @@ namespace APV.Controladores
             try
             {
                 var juegos = _servicio.GetTopMasDescargados();
-                
-                var juegosDto = new List<JuegoDto>();
-                foreach (var j in juegos)
-                {
-                    string? base64Image = null;
-                    if (!string.IsNullOrEmpty(j.CoverImageKey))
-                    {
-                        var coverImage = await _servicio.GetCoverImage(j.CoverImageKey);
-                        base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : null;
-                    }
-                    
-                    juegosDto.Add(new JuegoDto
-                    {
-                        Id = j.Id,
-                        GameName = j.GameName,
-                        NumeroDescargas = j.NumeroDescargas,
-                        ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2),
-                        CoverImageKey = string.IsNullOrEmpty(j.CoverImageKey) ? null : j.CoverImageKey,
-                        CoverImageBase64 = base64Image
-                    });
-                }
-
+                var juegosDto = await juegos.ToJuegoDtoListAsync(_servicio, _servicioValoraciones);
                 return Ok(juegosDto);
             }
             catch (Exception ex)
@@ -481,28 +456,7 @@ namespace APV.Controladores
             try
             {
                 var juegos = _servicio.GetTopMasValorados();
-                
-                var juegosDto = new List<JuegoDto>();
-                foreach (var j in juegos)
-                {
-                    string? base64Image = null;
-                    if (!string.IsNullOrEmpty(j.CoverImageKey))
-                    {
-                        var coverImage = await _servicio.GetCoverImage(j.CoverImageKey);
-                        base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : null;
-                    }
-                    
-                    juegosDto.Add(new JuegoDto
-                    {
-                        Id = j.Id,
-                        GameName = j.GameName,
-                        NumeroDescargas = j.NumeroDescargas,
-                        ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2),
-                        CoverImageKey = string.IsNullOrEmpty(j.CoverImageKey) ? null : j.CoverImageKey,
-                        CoverImageBase64 = base64Image
-                    });
-                }
-
+                var juegosDto = await juegos.ToJuegoDtoListAsync(_servicio, _servicioValoraciones);
                 return Ok(juegosDto);
             }
             catch (Exception ex)
@@ -521,28 +475,7 @@ namespace APV.Controladores
                     return BadRequest("Se requiere el id de usuario");
 
                 var juegos = _servicio.MisJuegos(userId);
-
-                var juegosDto = new List<JuegoDto>();
-                foreach (var j in juegos)
-                {
-                    string? base64Image = null;
-                    if (!string.IsNullOrEmpty(j.CoverImageKey))
-                    {
-                        var coverImage = await _servicio.GetCoverImage(j.CoverImageKey);
-                        base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : null;
-                    }
-
-                    juegosDto.Add(new JuegoDto
-                    {
-                        Id = j.Id,
-                        GameName = j.GameName,
-                        NumeroDescargas = j.NumeroDescargas,
-                        ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2),
-                        CoverImageKey = string.IsNullOrEmpty(j.CoverImageKey) ? null : j.CoverImageKey,
-                        CoverImageBase64 = base64Image
-                    });
-                }
-
+                var juegosDto = await juegos.ToJuegoDtoListAsync(_servicio, _servicioValoraciones);
                 return Ok(juegosDto);
             }
             catch (Exception ex)
@@ -554,48 +487,26 @@ namespace APV.Controladores
 
         [HttpGet("historial/{userId}")]
         [Authorize]
-        public async Task<ActionResult<List<JuegoDto>>> GetHistorialDescargas(string userId)
+        public async Task<IActionResult> GetHistorialDescargas(string userId)
         {
             try
             {
-                var usuarioIdToken = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioIdToken))
-                    return Unauthorized("No se pudo identificar al usuario");
-
-                if (!string.Equals(userId, usuarioIdToken, StringComparison.Ordinal))
-                    return Forbid();
+                var ownershipError = this.ValidateOwnership(userId);
+                if (ownershipError != null) return ownershipError;
 
                 var usuario = _servicioUsuarios.Get(userId);
                 if (usuario == null)
                     return NotFound(new { error = "Usuario no encontrado" });
 
                 var historial = usuario.HistorialDescargas ?? new List<string>();
-                var idsOrdenados = historial.AsEnumerable().Reverse().ToList();
+                var idsOrdenados = historial.AsEnumerable().Reverse();
 
-                var juegosDto = new List<JuegoDto>();
-                foreach (var juegoId in idsOrdenados)
-                {
-                    var juego = _servicio.Get(juegoId);
-                    if (juego == null) continue;
+                var juegos = idsOrdenados
+                    .Select(id => _servicio.Get(id))
+                    .Where(j => j != null)
+                    .ToList();
 
-                    string? base64Image = null;
-                    if (!string.IsNullOrEmpty(juego.CoverImageKey))
-                    {
-                        var coverImage = await _servicio.GetCoverImage(juego.CoverImageKey);
-                        base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : null;
-                    }
-
-                    juegosDto.Add(new JuegoDto
-                    {
-                        Id = juego.Id,
-                        GameName = juego.GameName,
-                        NumeroDescargas = juego.NumeroDescargas,
-                        ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(juego.Id), 2),
-                        CoverImageKey = string.IsNullOrEmpty(juego.CoverImageKey) ? null : juego.CoverImageKey,
-                        CoverImageBase64 = base64Image
-                    });
-                }
-
+                var juegosDto = await juegos.ToJuegoDtoListAsync(_servicio, _servicioValoraciones);
                 return Ok(juegosDto);
             }
             catch (Exception ex)
@@ -607,40 +518,15 @@ namespace APV.Controladores
 
         [HttpGet("mis-juegos/{userId}")]
         [Authorize]
-        public async Task<ActionResult<List<JuegoDto>>> GetMisJuegos(string userId)
+        public async Task<IActionResult> GetMisJuegos(string userId)
         {
             try
             {
-                var usuarioIdToken = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioIdToken))
-                    return Unauthorized("No se pudo identificar al usuario");
-
-                if (!string.Equals(userId, usuarioIdToken, StringComparison.Ordinal))
-                    return Forbid();
+                var ownershipError = this.ValidateOwnership(userId);
+                if (ownershipError != null) return ownershipError;
 
                 var juegos = _servicio.MisJuegos(userId);
-                
-                var juegosDto = new List<JuegoDto>();
-                foreach (var j in juegos)
-                {
-                    string? base64Image = null;
-                    if (!string.IsNullOrEmpty(j.CoverImageKey))
-                    {
-                        var coverImage = await _servicio.GetCoverImage(j.CoverImageKey);
-                        base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : null;
-                    }
-                    
-                    juegosDto.Add(new JuegoDto
-                    {
-                        Id = j.Id,
-                        GameName = j.GameName,
-                        NumeroDescargas = j.NumeroDescargas,
-                        ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2),
-                        CoverImageKey = string.IsNullOrEmpty(j.CoverImageKey) ? null : j.CoverImageKey,
-                        CoverImageBase64 = base64Image
-                    });
-                }
-
+                var juegosDto = await juegos.ToJuegoDtoListAsync(_servicio, _servicioValoraciones);
                 return Ok(juegosDto);
             }
             catch (Exception ex)
@@ -656,27 +542,7 @@ namespace APV.Controladores
             try
             {
                 var (juegos, total) = _servicio.BuscarJuegos(filtros);
-
-                var juegosDto = new List<JuegoDto>();
-                foreach (var j in juegos)
-                {
-                    string? base64Image = null;
-                    if (!string.IsNullOrEmpty(j.CoverImageKey))
-                    {
-                        var coverImage = await _servicio.GetCoverImage(j.CoverImageKey);
-                        base64Image = coverImage != null ? Convert.ToBase64String(coverImage) : null;
-                    }
-
-                    juegosDto.Add(new JuegoDto
-                    {
-                        Id = j.Id,
-                        GameName = j.GameName,
-                        NumeroDescargas = j.NumeroDescargas,
-                        ValoracionMedia = Math.Round(_servicioValoraciones.GetPuntuacionMedia(j.Id), 2),
-                        CoverImageKey = string.IsNullOrEmpty(j.CoverImageKey) ? null : j.CoverImageKey,
-                        CoverImageBase64 = base64Image
-                    });
-                }
+                var juegosDto = await juegos.ToJuegoDtoListAsync(_servicio, _servicioValoraciones);
 
                 var totalPaginas = (int)Math.Ceiling((double)total / filtros.TamañoPagina);
 
@@ -717,12 +583,8 @@ namespace APV.Controladores
         {
             try
             {
-                var usuarioIdToken = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioIdToken))
-                    return Unauthorized("No se pudo identificar al usuario");
-
-                if (!string.Equals(dto.UsuarioId, usuarioIdToken, StringComparison.Ordinal))
-                    return Forbid();
+                var ownershipError = this.ValidateOwnership(dto.UsuarioId);
+                if (ownershipError != null) return ownershipError;
 
                 var id = await _servicio.AddValoracion(
                     dto.UsuarioId,
@@ -751,9 +613,12 @@ namespace APV.Controladores
         public ActionResult<ValoracionDto> GetValoracion(string id)
         {
             var valoracion = _servicio.Get(id);
-            if (valoracion == null) return NotFound();
+            if (valoracion == null) 
+                return NotFound();
+            
             var usuario = _servicioUsuarios.Get(valoracion.UsuarioId);
-            var currentUserId = User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var currentUserId = this.GetCurrentUserId();
+            
             var valoracionDTO = new ValoracionDto
             {
                 Id = valoracion.Id,
@@ -763,6 +628,7 @@ namespace APV.Controladores
                 LikesCount = valoracion.LikesCount,
                 LikedByCurrentUser = !string.IsNullOrEmpty(currentUserId) && valoracion.LikedByUserIds.Contains(currentUserId)
             };
+            
             return Ok(valoracionDTO);
         }
 
@@ -770,7 +636,8 @@ namespace APV.Controladores
         public ActionResult<List<ValoracionDto>> GetValoracionesPorJuego(string juegoId)
         {
             var valoraciones = _servicio.GetByVideojuegoId(juegoId);
-            var currentUserId = User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var currentUserId = this.GetCurrentUserId();
+            
             var valoracionesDTO = valoraciones.Select(v =>
             {
                 var usuario = _servicioUsuarios.Get(v.UsuarioId);
@@ -784,6 +651,7 @@ namespace APV.Controladores
                     LikedByCurrentUser = !string.IsNullOrEmpty(currentUserId) && v.LikedByUserIds.Contains(currentUserId)
                 };
             }).ToList();
+            
             return Ok(valoracionesDTO);
         }
 
@@ -793,16 +661,15 @@ namespace APV.Controladores
         {
             try
             {
-                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
-                    return Unauthorized("No se pudo identificar al usuario");
+                var authError = this.ValidateAuthentication(out var usuarioId);
+                if (authError != null) return authError;
 
                 var valoracion = _servicio.Get(id);
                 if (valoracion == null)
                     return NotFound(new { error = "Valoración no encontrada" });
 
-                if (!string.Equals(valoracion.UsuarioId, usuarioId, StringComparison.Ordinal))
-                    return Forbid();
+                var ownershipError = this.ValidateOwnership(valoracion.UsuarioId);
+                if (ownershipError != null) return ownershipError;
 
                 await _servicio.DeleteValoracion(id);
                 return NoContent();
@@ -823,15 +690,15 @@ namespace APV.Controladores
         {
             try
             {
-                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
-                    return Unauthorized("No se pudo identificar al usuario");
+                var authError = this.ValidateAuthentication(out var usuarioId);
+                if (authError != null) return authError;
 
                 var valoracion = _servicio.Get(id);
                 if (valoracion == null)
                     return NotFound(new { error = "Valoración no encontrada" });
 
-                if (!string.Equals(valoracion.UsuarioId, usuarioId, StringComparison.Ordinal))
+                var ownershipError = this.ValidateOwnership(valoracion.UsuarioId);
+                if (ownershipError != null) 
                     return Forbid("No eres el propietario de la valoracion");
 
                 await _servicio.UpdateValoracion(id, dto.Puntuacion, dto.Comentario);
@@ -853,23 +720,21 @@ namespace APV.Controladores
         {
             try
             {
-                var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
-                    return Unauthorized("No se pudo identificar al usuario");
+                var authError = this.ValidateAuthentication(out var usuarioId);
+                if (authError != null) return authError;
 
-                var valoracionAntes = _servicio.Get(id);
-                if (valoracionAntes == null)
+                var valoracion = _servicio.Get(id);
+                if (valoracion == null)
                     return NotFound(new { error = "Valoración no encontrada" });
 
                 var liked = await _servicio.AccionLike(id, usuarioId);
-                var valoracionDespues = _servicio.Get(id);
+                var valoracionActualizada = _servicio.Get(id);
 
                 return Ok(new LikeResponseDTO
                 {
                     ValoracionId = id,
-                    LikesCount = valoracionDespues.LikesCount,
-                    Liked = liked,
-                   
+                    LikesCount = valoracionActualizada.LikesCount,
+                    Liked = liked
                 });
             }
             catch (ArgumentException ex)

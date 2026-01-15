@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 using Servicio.Reportes;
 using Servicio.Notificaciones;
 using Servicio.Usuarios;
@@ -8,7 +9,8 @@ using Dto.Reporte;
 using Dto.Notificacion;
 using Modelo.Reporte;
 using Modelo.Usuario;
-using System.Security.Claims;
+using Modelo.Notificacion;
+using APV.Helpers;
 
 namespace APV.Controladores
 {
@@ -51,9 +53,8 @@ namespace APV.Controladores
                 if (!ModelState.IsValid)
                     return BadRequest(ModelState);
 
-                var usuarioId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
-                    return Unauthorized(new { error = "No se pudo identificar al usuario" });
+                var authError = this.ValidateAuthentication(out var usuarioId);
+                if (authError != null) return authError;
 
                 try
                 {
@@ -170,9 +171,8 @@ namespace APV.Controladores
         {
             try
             {
-                var usuarioId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
-                    return Unauthorized(new { error = "No se pudo identificar al usuario" });
+                var authError = this.ValidateAuthentication(out var usuarioId);
+                if (authError != null) return authError;
 
                 var reports = _servicioReportes.GetUserReports(usuarioId);
                 var dtos = reports.Select(r =>
@@ -264,10 +264,8 @@ namespace APV.Controladores
         /// </summary>
         private Usuario? GetCurrentUser()
         {
-            var usuarioId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(usuarioId))
-                return null;
-            return _servicioUsuarios.Get(usuarioId);
+            var usuarioId = this.GetCurrentUserId();
+            return string.IsNullOrEmpty(usuarioId) ? null : _servicioUsuarios.Get(usuarioId);
         }
 
         /// <summary>
@@ -281,9 +279,8 @@ namespace APV.Controladores
                 var adminCheck = ValidateAdmin();
                 if (adminCheck != null) return adminCheck;
 
-                var usuarioId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
-                    return Unauthorized(new { error = "No se pudo identificar al usuario" });
+                var authError = this.ValidateAuthentication(out var usuarioId);
+                if (authError != null) return authError;
 
                 var notifications = _servicioNotificaciones.GetPendingNotifications(usuarioId);
 
@@ -366,7 +363,7 @@ namespace APV.Controladores
                 if (notification == null)
                     return NotFound(new { error = "Notificación no encontrada" });
 
-                var game = _servicioJuegos.Get(notification.GameId);
+               
                 var gameOwner = _servicioUsuarios.Get(notification.GameOwnerId);
 
                 // Obtener reportes detallados
@@ -380,7 +377,7 @@ namespace APV.Controladores
                 {
                     Id = notification.Id,
                     GameId = notification.GameId,
-                    GameName = game?.GameName ?? "Desconocido",
+                    GameName = notification.GameName,
                     GameOwnerId = notification.GameOwnerId,
                     GameOwnerName = gameOwner?.Nombre ?? "Desconocido",
                     GameOwnerEmail = gameOwner?.Email ?? string.Empty,
@@ -523,13 +520,9 @@ namespace APV.Controladores
                 if (game == null)
                     return NotFound(new { error = "Juego no encontrado" });
 
-                // Verificar que tiene reportes activos
                 var activeReports = _servicioReportes.GetActiveReportsByGameId(gameId);
-                if (activeReports.Count == 0)
-                    return BadRequest(new { error = "Solo se pueden eliminar juegos con reportes activos" });
-
-                // Eliminar el juego
-                _servicioJuegos.Remove(gameId);
+                
+                
 
                 // Marcar reportes como revisados
                 foreach (var report in activeReports)
@@ -538,15 +531,15 @@ namespace APV.Controladores
                 }
 
                 // Marcar notificación como resuelta
-                var notificationId = GetNotificationIdByGameId(gameId);
-                if (!string.IsNullOrEmpty(notificationId))
+                var notificationId = _servicioNotificaciones.GetNotificationByGameId(gameId);
+               
+
+                if (notificationId != null)
                 {
-                    var notification = _servicioNotificaciones.GetNotificationById(notificationId);
-                    if (notification != null)
-                    {
-                        _servicioNotificaciones.MarkAsResolved(notification.Id);
-                    }
-                }
+                    _servicioNotificaciones.MarkAsResolved(notificationId.Id);
+                }   
+                // Eliminar el juego
+                _servicioJuegos.Remove(gameId);
 
                 _logger.LogWarning($"Admin deleted game {gameId} due to reports. Owner: {game.UserId}");
 
@@ -595,23 +588,15 @@ namespace APV.Controladores
             }
         }
 
-        /// <summary>
-        /// Obtiene el ID de una notificación por gameId
-        /// Nota: En una implementación real, podrías mejorar esto con un método en el repositorio
-        /// </summary>
-        private string? GetNotificationIdByGameId(string gameId)
-        {
-            // Este es un helper simple - en un caso real, mejorarías esto
-            var allNotifications = _servicioNotificaciones.GetNotificationsByStatus(Modelo.Notificacion.NotificationStatus.Nueva);
-            return allNotifications.FirstOrDefault(n => n.GameId == gameId)?.Id;
-        }
+        
 
         /// <summary>
         /// Mapea una Notification a NotificationDto
         /// </summary>
-        private NotificationDto MapNotificationToDto(Modelo.Notificacion.Notification n)
+        private NotificationDto MapNotificationToDto(Notification n)
         {
-            var game = _servicioJuegos.Get(n.GameId);
+            
+           
             var gameOwner = _servicioUsuarios.Get(n.GameOwnerId);
             var unreviewedCount = _servicioNotificaciones.GetUnreviewedReportCount(n.Id);
 
@@ -619,7 +604,7 @@ namespace APV.Controladores
             {
                 Id = n.Id,
                 GameId = n.GameId,
-                GameName = game?.GameName ?? "Desconocido",
+                GameName = n.GameName ,
                 GameOwnerId = n.GameOwnerId,
                 GameOwnerName = gameOwner?.Nombre ?? "Desconocido",
                 ReportCount = n.ReportCount,

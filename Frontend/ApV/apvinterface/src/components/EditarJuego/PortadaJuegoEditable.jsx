@@ -30,21 +30,21 @@ export function PortadaJuegoEditable({ juego, onCampoModificado, formatearFecha 
         </div>
 
         {/* Categorías y fecha */}
-        <div className="flex flex-wrap gap-4 mb-6">
-          <div className="flex items-center gap-2">
+        <div className="space-y-3 mb-6">
+          <div className="flex flex-col gap-2">
             <span className="text-gray-400">Categorías:</span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {juego.categorias && juego.categorias.map((cat, index) => (
                 <span
                   key={index}
-                  className="px-3 py-1 bg-purple-600 text-white rounded-full text-sm"
+                  className="inline-block px-2 sm:px-3 py-1 bg-purple-600 text-white rounded-full text-xs sm:text-sm max-w-full overflow-hidden text-ellipsis"
                 >
                   {cat}
                 </span>
               ))}
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <span className="text-gray-400">Fecha de creación:</span>
             <span className="text-white">{formatearFecha(juego.fechaCreacion)}</span>
           </div>

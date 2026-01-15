@@ -129,30 +129,30 @@ export default function JuegoDetalle() {
             <h1 className="text-4xl font-bold text-white mb-4">{juego.gameName}</h1>
             
             {/* Categorías, Usuario y Fecha */}
-            <div className="flex flex-wrap gap-4 mb-6">
-              <div className="flex items-center gap-2">
+            <div className="space-y-3 mb-6">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                 <span className="text-gray-400">Creado por:</span>
                 <button
                   onClick={() => navigate(`/usuario/${juego.userId}/juegos`, { state: { userName: juego.userName } })}
-                  className="text-purple-400 hover:text-purple-300 font-semibold transition-colors underline"
+                  className="text-purple-400 hover:text-purple-300 font-semibold transition-colors underline break-words"
                 >
                   {juego.userName}
                 </button>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col gap-2">
                 <span className="text-gray-400">Categorías:</span>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {juego.categorias && juego.categorias.map((cat, index) => (
                     <span 
                       key={index}
-                      className="px-3 py-1 bg-purple-600 text-white rounded-full text-sm"
+                      className="inline-block px-2 sm:px-3 py-1 bg-purple-600 text-white rounded-full text-xs sm:text-sm max-w-full overflow-hidden text-ellipsis"
                     >
                       {cat}
                     </span>
                   ))}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-start gap-2">
                 <span className="text-gray-400">Fecha de creación:</span>
                 <span className="text-white">{formatearFecha(juego.fechaCreacion)}</span>
               </div>

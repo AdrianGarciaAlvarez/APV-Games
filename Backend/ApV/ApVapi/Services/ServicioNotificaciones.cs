@@ -36,25 +36,26 @@ namespace Servicio.Notificaciones
 
        
         List<Notification> GetResolvedNotifications(string adminId);
+    
+        Notification GetNotificationByGameId(string gameId);
+
+        void CreateNotification(string gameId, string adminId, int reportCount);
     }
 
     public class ServicioNotificaciones : IServicioNotificaciones
     {
         private readonly IRepositorioNotificaciones _repositorioNotificaciones;
-        private readonly IRepositorioReportes _repositorioReportes;
-        private readonly IRepositorioJuegos _repositorioJuegos;
-        private readonly IRepositorioUsuarios _repositorioUsuarios;
+        private readonly Servicio.Reportes.IServicioReportes _servicioReportes;
+        private readonly Servicio.Juegos.IServicioJuegos _servicioJuegos;
 
         public ServicioNotificaciones(
             IRepositorioNotificaciones repositorioNotificaciones,
-            IRepositorioReportes repositorioReportes,
-            IRepositorioJuegos repositorioJuegos,
-            IRepositorioUsuarios repositorioUsuarios)
+            Servicio.Reportes.IServicioReportes servicioReportes,
+            Servicio.Juegos.IServicioJuegos servicioJuegos)
         {
             _repositorioNotificaciones = repositorioNotificaciones;
-            _repositorioReportes = repositorioReportes;
-            _repositorioJuegos = repositorioJuegos;
-            _repositorioUsuarios = repositorioUsuarios;
+            _servicioReportes = servicioReportes;
+            _servicioJuegos = servicioJuegos;
         }
 
         public List<Notification> GetPendingNotifications(string adminId)
@@ -112,7 +113,7 @@ namespace Servicio.Notificaciones
                 throw new KeyNotFoundException($"No se encontró la notificación con ID {notificationId}");
 
             // Contar reportes que aún están en estado Activo (no revisados)
-            var reports = _repositorioReportes.GetByGameIdAndStatus(notification.GameId, ReportStatus.Activo);
+            var reports = _servicioReportes.GetByGameIdAndStatus(notification.GameId, ReportStatus.Activo);
             return reports.Count;
         }
 
@@ -143,6 +144,84 @@ namespace Servicio.Notificaciones
                 throw new ArgumentException("El ID del administrador es requerido", nameof(adminId));
 
             return _repositorioNotificaciones.GetByAdminIdAndStatus(adminId, NotificationStatus.Resuelta);
+        }
+
+        public Notification GetNotificationByGameId(string gameId)
+        {
+            if (string.IsNullOrWhiteSpace(gameId))
+                throw new ArgumentException("El ID del juego es requerido", nameof(gameId));
+
+            var notification = _repositorioNotificaciones.GetByGameId(gameId);
+            if (notification == null)
+                throw new KeyNotFoundException($"No se encontró la notificación para el juego con ID {gameId}");
+
+            return notification;
+        }
+
+        public void CreateNotification(string gameId, string adminId, int reportCount)
+        {
+            // Verificar si ya existe notificación para este juego
+            var existingNotification = _repositorioNotificaciones.GetByGameId(gameId);
+            if (existingNotification != null)
+            {
+                // Si la notificación está resuelta, crear una nueva notificación
+                if (existingNotification.Status == NotificationStatus.Resuelta)
+                {
+                    var game = _servicioJuegos.Get(gameId);
+                    if (game == null) return;
+
+                    var reports = _servicioReportes.GetByGameIdAndStatus(gameId, ReportStatus.Activo);
+                    var reportIds = reports.Select(r => r.Id).ToList();
+
+                    var newNotification = new Notification
+                    {
+                        GameId = gameId,
+                        AdminId = adminId,
+                        ReportCount = reportCount,
+                        GameName = game.GameName,
+                        GameOwnerId = game.UserId,
+                        ReportIds = reportIds,
+                        Status = NotificationStatus.Nueva,
+                        CreatedAt = DateTime.UtcNow,
+                        UpdatedAt = DateTime.UtcNow
+                    };
+
+                    _repositorioNotificaciones.Add(newNotification);
+                    return;
+                }
+
+                // Si la notificación NO está resuelta, actualizarla
+                var currentActiveReports = _servicioReportes.GetByGameIdAndStatus(gameId, ReportStatus.Activo);
+                existingNotification.ReportIds = currentActiveReports.Select(r => r.Id).ToList();
+                existingNotification.ReportCount = reportCount;
+                existingNotification.UpdatedAt = DateTime.UtcNow;
+                _repositorioNotificaciones.Update(existingNotification);
+                return;
+            }
+
+            // Si no existe notificación, crear una nueva
+            {
+                var game = _servicioJuegos.Get(gameId);
+                if (game == null) return;
+
+                var reports = _servicioReportes.GetByGameIdAndStatus(gameId, ReportStatus.Activo);
+                var reportIds = reports.Select(r => r.Id).ToList();
+
+                var notification = new Notification
+                {
+                    GameId = gameId,
+                    AdminId = adminId,
+                    ReportCount = reportCount,
+                    GameName = game.GameName,
+                    GameOwnerId = game.UserId,
+                    ReportIds = reportIds,
+                    Status = NotificationStatus.Nueva,
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow
+                };
+
+                _repositorioNotificaciones.Add(notification);
+            }
         }
     }
 }

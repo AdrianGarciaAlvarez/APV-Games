@@ -16,6 +16,7 @@ namespace Servicio.Usuarios
         Usuario Get(string id);
         void Update(string id, string newUsername,string newPassword,string newEmail);
         void AddDescargaToHistorial(string usuarioId, string juegoId);
+        Usuario? GetPrimerAdmin();
     }
 
     public class ServicioUsuarios : IServicioUsuarios
@@ -156,6 +157,12 @@ namespace Servicio.Usuarios
             }
 
             repositorio.Update(usuario);
+        }
+
+        public Usuario? GetPrimerAdmin()
+        {
+            var users = repositorio.GetAll();
+            return users.FirstOrDefault(u => u.Role == UserRole.Admin);
         }
     }
 }

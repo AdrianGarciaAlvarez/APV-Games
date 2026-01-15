@@ -43,7 +43,7 @@ function App() {
             </p>
             <div className="flex gap-4 flex-wrap">
               <a
-                href="/buscar"
+                href="/buscador"
                 className="px-6 py-3 bg-white text-indigo-600 rounded-lg font-semibold hover:bg-indigo-50 transition-colors"
               >
                 🔍 Explorar juegos

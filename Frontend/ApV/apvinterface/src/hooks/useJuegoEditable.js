@@ -11,34 +11,35 @@ export function useJuegoEditable(id, usuario, navigate) {
   const [mensajeError, setMensajeError] = useState(null)
   const [mostrarNotificacion, setMostrarNotificacion] = useState(false)
 
-  useEffect(() => {
-    const cargarJuego = async () => {
-      try {
-        const response = await fetch(`http://localhost:5261/api/juegos/${id}`, {
-          method: 'GET',
-          credentials: 'include',
-        })
+  const cargarJuego = async () => {
+    try {
+      setLoading(true)
+      const response = await fetch(`http://localhost:5261/api/juegos/${id}`, {
+        method: 'GET',
+        credentials: 'include',
+      })
 
-        if (!response.ok) throw new Error('Error al cargar el juego')
+      if (!response.ok) throw new Error('Error al cargar el juego')
 
-        const data = await response.json()
+      const data = await response.json()
 
-        // Comprobar que el juego pertenece al usuario
-        if (data.userId !== usuario?.userId) {
-          navigate('/')
-          return
-        }
-
-        setJuego(data)
-        setJuegoOriginal(data)
-      } catch (err) {
-        console.error('Error al obtener el juego:', err)
-        setError(err.message)
-      } finally {
-        setLoading(false)
+      // Comprobar que el juego pertenece al usuario
+      if (data.userId !== usuario?.userId) {
+        navigate('/')
+        return
       }
-    }
 
+      setJuego(data)
+      setJuegoOriginal(data)
+    } catch (err) {
+      console.error('Error al obtener el juego:', err)
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
     if (id && usuario) {
       cargarJuego()
     }
@@ -112,5 +113,6 @@ export function useJuegoEditable(id, usuario, navigate) {
     setMostrarNotificacion,
     handleCampoModificado,
     handleGuardarCambios,
+    recargarJuego: cargarJuego,
   }
 }

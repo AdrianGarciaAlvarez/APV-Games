@@ -12,6 +12,8 @@ import { ModalActualizarArchivo } from './components/EditarJuego/ModalActualizar
 import { useJuegoEditable } from './hooks/useJuegoEditable'
 import { useActualizarArchivoJuego } from './hooks/useActualizarArchivoJuego'
 import { useActualizarPortadaJuego } from './hooks/useActualizarPortadaJuego'
+import { useAgregarImagenesGaleria } from './hooks/useAgregarImagenesGaleria'
+import { useAgregarTrailer } from './hooks/useAgregarTrailer'
 
 export default function EditarJuego() {
   const { id } = useParams()
@@ -34,6 +36,7 @@ export default function EditarJuego() {
     setMostrarNotificacion,
     handleCampoModificado,
     handleGuardarCambios,
+    recargarJuego,
   } = useJuegoEditable(id, usuario, navigate)
 
   // helpers locales
@@ -71,6 +74,20 @@ export default function EditarJuego() {
     setMostrarNotificacion,
   )
 
+  const galeria = useAgregarImagenesGaleria(
+    id,
+    setMensajeError,
+    setMostrarNotificacion,
+    recargarJuego,
+  )
+
+  const trailer = useAgregarTrailer(
+    id,
+    setMensajeError,
+    setMostrarNotificacion,
+    recargarJuego,
+  )
+
   
   if (loading) {
     return (
@@ -103,12 +120,42 @@ export default function EditarJuego() {
       {usuario ? <CabeceraUsuario /> : <CabeceraInvitado />}
 
       <main className="container mx-auto px-4 py-8">
-        {/* Header con botones Volver / Editar portada / Actualizar archivo */}
-        <EditarJuegoHeader
-          onVolver={() => navigate('/mis-juegos')}
-          onEditarPortada={() => portada.setShowUpdateCoverModal(true)}
-          onActualizarArchivo={() => archivo.setShowUpdateFileModal(true)}
-        />
+        {/* Header con botones */}
+        <div className="mb-6">
+          <button
+            onClick={() => navigate('/mis-juegos')}
+            className="mb-4 px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors"
+          >
+            ← Volver
+          </button>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <button
+              onClick={() => portada.setShowUpdateCoverModal(true)}
+              className="px-4 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors font-semibold"
+            >
+              📷 Editar portada
+            </button>
+            <button
+              onClick={() => archivo.setShowUpdateFileModal(true)}
+              className="px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold"
+            >
+              📦 Actualizar archivo
+            </button>
+            <button
+              onClick={() => galeria.setShowModal(true)}
+              className="px-4 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-semibold"
+            >
+              🖼️ Añadir imágenes
+            </button>
+            <button
+              onClick={() => trailer.setShowModal(true)}
+              className="px-4 py-3 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition-colors font-semibold"
+            >
+              🎬 {juego?.trailerVideoBase64 ? 'Actualizar' : 'Añadir'} trailer
+            </button>
+          </div>
+        </div>
 
         {/* Errores generales */}
         {mensajeError && (
@@ -258,6 +305,123 @@ export default function EditarJuego() {
             className="flex-1 px-4 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {portada.actualizandoPortada ? 'Actualizando...' : 'Actualizar'}
+          </button>
+        </div>
+      </ModalGenerico>
+
+      {/* Modal para añadir imágenes a la galería */}
+      <ModalGenerico
+        visible={galeria.showModal}
+        onCerrar={galeria.cerrarModal}
+      >
+        <h2 className="text-2xl font-bold text-white mb-4">Añadir imágenes a la galería</h2>
+        <div className="space-y-4">
+          <div>
+            <label className="block text-gray-300 mb-2">Seleccionar imágenes (puedes elegir varias)</label>
+            <input
+              ref={galeria.inputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={galeria.handleImagenesChange}
+              className="w-full px-4 py-2 bg-gray-700 text-white rounded-lg border border-gray-600 focus:outline-none focus:border-purple-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-purple-600 file:text-white hover:file:bg-purple-700"
+            />
+            {galeria.imagenesSeleccionadas.length > 0 && (
+              <p className="mt-2 text-sm text-gray-400">
+                {galeria.imagenesSeleccionadas.length} imagen(es) seleccionada(s)
+              </p>
+            )}
+          </div>
+
+          {galeria.previews.length > 0 && (
+            <div className="mt-4">
+              <p className="text-gray-300 mb-2">Vista previa:</p>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-2 max-h-60 overflow-y-auto">
+                {galeria.previews.map((preview, index) => (
+                  <div key={index} className="aspect-video bg-gray-700 rounded-lg overflow-hidden">
+                    <img
+                      src={preview}
+                      alt={`Preview ${index + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex gap-4 mt-6">
+          <button
+            onClick={galeria.cerrarModal}
+            disabled={galeria.subiendo}
+            className="flex-1 px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+          <button
+            onClick={galeria.handleSubirImagenes}
+            disabled={galeria.subiendo || galeria.imagenesSeleccionadas.length === 0}
+            className="flex-1 px-4 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {galeria.subiendo ? 'Subiendo...' : 'Subir imágenes'}
+          </button>
+        </div>
+      </ModalGenerico>
+
+      {/* Modal para añadir/actualizar trailer */}
+      <ModalGenerico
+        visible={trailer.showModal}
+        onCerrar={trailer.cerrarModal}
+      >
+        <h2 className="text-2xl font-bold text-white mb-4">
+          {juego?.trailerVideoBase64 ? 'Actualizar' : 'Añadir'} trailer
+        </h2>
+        <div className="space-y-4">
+          <div>
+            <label className="block text-gray-300 mb-2">Seleccionar video trailer</label>
+            <input
+              ref={trailer.inputRef}
+              type="file"
+              accept="video/*"
+              onChange={trailer.handleTrailerChange}
+              className="w-full px-4 py-2 bg-gray-700 text-white rounded-lg border border-gray-600 focus:outline-none focus:border-pink-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-pink-600 file:text-white hover:file:bg-pink-700"
+            />
+            {trailer.trailerSeleccionado && (
+              <p className="mt-2 text-sm text-gray-400">
+                Archivo seleccionado: {trailer.trailerSeleccionado.name} ({formatearTamaño(trailer.trailerSeleccionado.size)})
+              </p>
+            )}
+          </div>
+
+          {trailer.preview && (
+            <div className="mt-4">
+              <p className="text-gray-300 mb-2">Vista previa:</p>
+              <div className="w-full bg-gray-700 rounded-lg overflow-hidden">
+                <video
+                  src={trailer.preview}
+                  controls
+                  className="w-full max-h-60"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex gap-4 mt-6">
+          <button
+            onClick={trailer.cerrarModal}
+            disabled={trailer.subiendo}
+            className="flex-1 px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+          <button
+            onClick={trailer.handleSubirTrailer}
+            disabled={trailer.subiendo || !trailer.trailerSeleccionado}
+            className="flex-1 px-4 py-3 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition-colors font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {trailer.subiendo ? 'Subiendo...' : juego?.trailerVideoBase64 ? 'Actualizar' : 'Subir trailer'}
           </button>
         </div>
       </ModalGenerico>

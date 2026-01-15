@@ -1,11 +1,8 @@
 using Modelo.Reporte;
-using Modelo.Notificacion;
 using RepositorioReporte;
-using RepositorioNotificacion;
-using Repositorio;
-using Modelo.GameFile;
-using Modelo.Usuario;
-using Dto.Reporte;
+using Servicio.Notificaciones;
+using Servicio.Juegos;
+using Servicio.Usuarios;
 
 namespace Servicio.Reportes
 {
@@ -30,33 +27,50 @@ namespace Servicio.Reportes
 
        
         List<Report> GetActiveReportsByGameId(string gameId);
+
+        List<Report> GetByGameIdAndStatus(string gameId, ReportStatus status);
     }
 
     public class ServicioReportes : IServicioReportes
     {
+        private const int DefaultReportThreshold = 5;
+        private const int ReportCooldownDays = 7;
+        
         private readonly IRepositorioReportes _repositorioReportes;
-        private readonly IRepositorioNotificaciones _repositorioNotificaciones;
-        private readonly IRepositorioJuegos _repositorioJuegos;
-        private readonly IRepositorioUsuarios _repositorioUsuarios;
-        private readonly IConfiguration _configuration;
+        private readonly IServiceProvider _serviceProvider;
+        private readonly IServicioJuegos _servicioJuegos;
+        private readonly IServicioUsuarios _servicioUsuarios;
         private readonly int _reportThreshold;
 
         public ServicioReportes(
             IRepositorioReportes repositorioReportes,
-            IRepositorioNotificaciones repositorioNotificaciones,
-            IRepositorioJuegos repositorioJuegos,
-            IRepositorioUsuarios repositorioUsuarios,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            IServiceProvider serviceProvider,
+            IServicioJuegos servicioJuegos,
+            IServicioUsuarios servicioUsuarios)
         {
-            _repositorioReportes = repositorioReportes;
-            _repositorioNotificaciones = repositorioNotificaciones;
-            _repositorioJuegos = repositorioJuegos;
-            _repositorioUsuarios = repositorioUsuarios;
-            _configuration = configuration;
-            _reportThreshold = configuration.GetValue<int>("Reports:ThresholdForNotification", 5);
+            _repositorioReportes = repositorioReportes ?? throw new ArgumentNullException(nameof(repositorioReportes));
+            _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
+            _servicioJuegos = servicioJuegos ?? throw new ArgumentNullException(nameof(servicioJuegos));
+            _servicioUsuarios = servicioUsuarios ?? throw new ArgumentNullException(nameof(servicioUsuarios));
+            _reportThreshold = configuration?.GetValue<int>("Reports:ThresholdForNotification", DefaultReportThreshold) ?? DefaultReportThreshold;
         }
 
-                public string CreateReport(string gameId, string userId, ReportReason reason, string description)
+        public string CreateReport(string gameId, string userId, ReportReason reason, string description)
+        {
+            ValidateCreateReportParameters(gameId, userId, description);
+            ValidateGameExists(gameId);
+            ValidateReportCooldown(gameId, userId);
+
+            var report = CreateReportEntity(gameId, userId, reason, description);
+            var reportId = _repositorioReportes.Add(report);
+
+            ProcessReportThreshold(gameId);
+
+            return reportId;
+        }
+
+        private void ValidateCreateReportParameters(string gameId, string userId, string description)
         {
             if (string.IsNullOrWhiteSpace(gameId))
                 throw new ArgumentException("El ID del juego es requerido", nameof(gameId));
@@ -66,26 +80,33 @@ namespace Servicio.Reportes
             
             if (string.IsNullOrWhiteSpace(description))
                 throw new ArgumentException("La descripción es requerida", nameof(description));
+        }
 
-            // Validar que el juego exista
-            var game = _repositorioJuegos.GetById(gameId);
+        private void ValidateGameExists(string gameId)
+        {
+            var game = _servicioJuegos.Get(gameId);
             if (game == null)
                 throw new KeyNotFoundException($"No se encontró el juego con ID {gameId}");
+        }
 
-            // Validar que el usuario no haya reportado este juego en la última semana
+        private void ValidateReportCooldown(string gameId, string userId)
+        {
             var existingReport = _repositorioReportes.GetByGameAndUser(gameId, userId);
-            if (existingReport != null)
-            {
-                var diasDesdeReporte = (DateTime.UtcNow - existingReport.CreatedAt).TotalDays;
-                if (diasDesdeReporte < 7)
-                {
-                    var diasRestantes = Math.Ceiling(7 - diasDesdeReporte);
-                    throw new InvalidOperationException($"Ya has reportado este juego. Podrás reportarlo nuevamente en {diasRestantes} día(s)");
-                }
-            }
+            if (existingReport == null)
+                return;
 
-            // Crear el reporte
-            var report = new Report
+            var daysSinceReport = (DateTime.UtcNow - existingReport.CreatedAt).TotalDays;
+            if (daysSinceReport < ReportCooldownDays)
+            {
+                var daysRemaining = Math.Ceiling(ReportCooldownDays - daysSinceReport);
+                throw new InvalidOperationException(
+                    $"Ya has reportado este juego. Podrás reportarlo nuevamente en {daysRemaining} día(s)");
+            }
+        }
+
+        private static Report CreateReportEntity(string gameId, string userId, ReportReason reason, string description)
+        {
+            return new Report
             {
                 GameId = gameId,
                 UserId = userId,
@@ -95,35 +116,37 @@ namespace Servicio.Reportes
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
+        }
 
-            var reportId = _repositorioReportes.Add(report);
-
-            // Obtener el conteo de reportes para este juego
+        private void ProcessReportThreshold(string gameId)
+        {
             var totalReports = _repositorioReportes.GetReportCountByGameId(gameId);
+            
+            if (totalReports < _reportThreshold)
+                return;
 
-            // Si se alcanza el umbral, actualizar estado de reportes y crear notificación
-            if (totalReports >= _reportThreshold)
+            var admin = _servicioUsuarios.GetPrimerAdmin();
+            if (admin == null)
+                return;
+
+            ActivatePendingReports(gameId);
+            CreateAdminNotification(gameId, admin.Id, totalReports);
+        }
+
+        private void ActivatePendingReports(string gameId)
+        {
+            var gameReports = _repositorioReportes.GetByGameId(gameId);
+            foreach (var report in gameReports.Where(r => r.Status == ReportStatus.Pendiente))
             {
-                var admin = GetPrimerAdmin();
-                if (admin != null)
-                {
-                    // Cambiar estado de todos los reportes a "Activo" antes de crear la notificación
-                    var gameReports = _repositorioReportes.GetByGameId(gameId);
-                    foreach (var r in gameReports)
-                    {
-                        if (r.Status == ReportStatus.Pendiente)
-                        {
-                            r.Status = ReportStatus.Activo;
-                            _repositorioReportes.Update(r);
-                        }
-                    }
-
-                    // Crear la notificación con los IDs de reportes ya activos
-                    CreateNotification(gameId, admin.Id, totalReports);
-                }
+                report.Status = ReportStatus.Activo;
+                _repositorioReportes.Update(report);
             }
+        }
 
-            return reportId;
+        private void CreateAdminNotification(string gameId, string adminId, int totalReports)
+        {
+            var servicioNotificaciones = _serviceProvider.GetRequiredService<IServicioNotificaciones>();
+            servicioNotificaciones.CreateNotification(gameId, adminId, totalReports);
         }
 
         public List<Report> GetUserReports(string userId)
@@ -180,78 +203,12 @@ namespace Servicio.Reportes
             return _repositorioReportes.GetByGameIdAndStatus(gameId, ReportStatus.Activo);
         }
 
-        
-        private void CreateNotification(string gameId, string adminId, int reportCount)
+        public List<Report> GetByGameIdAndStatus(string gameId, ReportStatus status)
         {
-            // Verificar si ya existe notificación para este juego
-            var existingNotification = _repositorioNotificaciones.GetByGameId(gameId);
-            if (existingNotification != null)
-            {
-                // Si la notificación está resuelta, crear una nueva notificación
-                if (existingNotification.Status == NotificationStatus.Resuelta)
-                {
-                    var game = _repositorioJuegos.GetById(gameId);
-                    if (game == null) return;
+            if (string.IsNullOrWhiteSpace(gameId))
+                throw new ArgumentException("El ID del juego es requerido", nameof(gameId));
 
-                    var reports = _repositorioReportes.GetByGameIdAndStatus(gameId, ReportStatus.Activo);
-                    var reportIds = reports.Select(r => r.Id).ToList();
-
-                    var newNotification = new Notification
-                    {
-                        GameId = gameId,
-                        AdminId = adminId,
-                        ReportCount = reportCount,
-                        GameName = game.GameName,
-                        GameOwnerId = game.UserId,
-                        ReportIds = reportIds,
-                        Status = NotificationStatus.Nueva,
-                        CreatedAt = DateTime.UtcNow,
-                        UpdatedAt = DateTime.UtcNow
-                    };
-
-                    _repositorioNotificaciones.Add(newNotification);
-                    return;
-                }
-
-                // Si la notificación NO está resuelta, actualizarla
-                var currentActiveReports = _repositorioReportes.GetByGameIdAndStatus(gameId, ReportStatus.Activo);
-                existingNotification.ReportIds = currentActiveReports.Select(r => r.Id).ToList();
-                existingNotification.ReportCount = reportCount;
-                existingNotification.UpdatedAt = DateTime.UtcNow;
-                _repositorioNotificaciones.Update(existingNotification);
-                return;
-            }
-
-            // Si no existe notificación, crear una nueva
-            {
-                var game = _repositorioJuegos.GetById(gameId);
-                if (game == null) return;
-
-                var reports = _repositorioReportes.GetByGameIdAndStatus(gameId, ReportStatus.Activo);
-                var reportIds = reports.Select(r => r.Id).ToList();
-
-                var notification = new Notification
-                {
-                    GameId = gameId,
-                    AdminId = adminId,
-                    ReportCount = reportCount,
-                    GameName = game.GameName,
-                    GameOwnerId = game.UserId,
-                    ReportIds = reportIds,
-                    Status = NotificationStatus.Nueva,
-                    CreatedAt = DateTime.UtcNow,
-                    UpdatedAt = DateTime.UtcNow
-                };
-
-                _repositorioNotificaciones.Add(notification);
-            }
-        }
-
-       
-        private Usuario? GetPrimerAdmin()
-        {
-            var users = _repositorioUsuarios.GetAll();
-            return users.FirstOrDefault(u => u.Role == Modelo.Usuario.UserRole.Admin);
+            return _repositorioReportes.GetByGameIdAndStatus(gameId, status);
         }
     }
 }
