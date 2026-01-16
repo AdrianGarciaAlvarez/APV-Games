@@ -7,7 +7,7 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
           {/* Información de la empresa */}
           <div>
-            <h3 className="text-xl font-bold text-white mb-4">ApV Games</h3>
+            <h3 className="text-xl font-bold text-white mb-4">APV Games</h3>
             <p className="text-gray-400 text-sm">
               Plataforma de distribución de videojuegos independientes. Comparte tus creaciones con la comunidad.
             </p>
@@ -23,7 +23,7 @@ export default function Footer() {
                 </a>
               </li>
               <li>
-                <a href="/buscar" className="text-gray-400 hover:text-white transition-colors">
+                <a href="/buscador" className="text-gray-400 hover:text-white transition-colors">
                   Buscar juegos
                 </a>
               </li>
@@ -93,7 +93,7 @@ export default function Footer() {
           {/* Copyright */}
           <div className="flex flex-col md:flex-row justify-between items-center">
             <p className="text-gray-400 text-sm">
-              &copy; {currentYear} ApV Games. Todos los derechos reservados.
+              &copy; {currentYear} APV Games. Todos los derechos reservados.
             </p>
             <p className="text-gray-500 text-xs mt-4 md:mt-0">
               Proyecto de Trabajo de Fin de Grado

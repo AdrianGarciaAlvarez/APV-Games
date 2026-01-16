@@ -35,7 +35,7 @@ function App() {
         <div className="mb-12">
           <div className="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-lg shadow-xl p-8 md:p-12">
             <h1 className="text-4xl md:text-5xl font-bold text-white mb-4">
-              Bienvenido a ApV Games
+              Bienvenido a APV Games
             </h1>
             <p className="text-lg text-indigo-100 mb-6">
               La plataforma definitiva para descubrir y compartir videojuegos independientes. 
