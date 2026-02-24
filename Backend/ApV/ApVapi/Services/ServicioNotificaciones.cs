@@ -1,10 +1,8 @@
 using Modelo.Notificacion;
 using Modelo.Reporte;
 using RepositorioNotificacion;
-using RepositorioReporte;
-using Repositorio;
-using Modelo.GameFile;
-using Modelo.Usuario;
+using Servicio.Juegos;
+using Servicio.Reportes;
 
 namespace Servicio.Notificaciones
 {
@@ -45,13 +43,13 @@ namespace Servicio.Notificaciones
     public class ServicioNotificaciones : IServicioNotificaciones
     {
         private readonly IRepositorioNotificaciones _repositorioNotificaciones;
-        private readonly Servicio.Reportes.IServicioReportes _servicioReportes;
-        private readonly Servicio.Juegos.IServicioJuegos _servicioJuegos;
+        private readonly IServicioReportes _servicioReportes;
+        private readonly IServicioJuegos _servicioJuegos;
 
         public ServicioNotificaciones(
             IRepositorioNotificaciones repositorioNotificaciones,
-            Servicio.Reportes.IServicioReportes servicioReportes,
-            Servicio.Juegos.IServicioJuegos servicioJuegos)
+            IServicioReportes servicioReportes,
+            IServicioJuegos servicioJuegos)
         {
             _repositorioNotificaciones = repositorioNotificaciones;
             _servicioReportes = servicioReportes;

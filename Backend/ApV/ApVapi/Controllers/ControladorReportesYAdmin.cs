@@ -269,83 +269,12 @@ namespace APV.Controladores
         }
 
         /// <summary>
-        /// Obtiene notificaciones pendientes del administrador autenticado
+        /// Obtiene notificaciones del administrador autenticado (filtro opcional por estado)
         /// </summary>
         [HttpGet("notificaciones")]
-        public IActionResult GetNotifications()
+        public IActionResult GetNotifications([FromQuery] string? estado = null)
         {
-            try
-            {
-                var adminCheck = ValidateAdmin();
-                if (adminCheck != null) return adminCheck;
-
-                var authError = this.ValidateAuthentication(out var usuarioId);
-                if (authError != null) return authError;
-
-                var notifications = _servicioNotificaciones.GetPendingNotifications(usuarioId);
-
-                var dtos = notifications.Select(n => MapNotificationToDto(n)).ToList();
-                return Ok(dtos);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error getting notifications");
-                return StatusCode(500, new { error = "Error al obtener notificaciones" });
-            }
-        }
-
-        /// <summary>
-        /// Obtiene notificaciones leídas del administrador autenticado
-        /// </summary>
-        [HttpGet("notificaciones/leidas")]
-        public IActionResult GetReadNotifications()
-        {
-            try
-            {
-                var adminCheck = ValidateAdmin();
-                if (adminCheck != null) return adminCheck;
-
-                var usuarioId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
-                    return Unauthorized(new { error = "No se pudo identificar al usuario" });
-
-                var notifications = _servicioNotificaciones.GetReadNotifications(usuarioId);
-
-                var dtos = notifications.Select(n => MapNotificationToDto(n)).ToList();
-                return Ok(dtos);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error getting read notifications");
-                return StatusCode(500, new { error = "Error al obtener notificaciones leídas" });
-            }
-        }
-
-        /// <summary>
-        /// Obtiene notificaciones resueltas del administrador autenticado
-        /// </summary>
-        [HttpGet("notificaciones/resueltas")]
-        public IActionResult GetResolvedNotifications()
-        {
-            try
-            {
-                var adminCheck = ValidateAdmin();
-                if (adminCheck != null) return adminCheck;
-
-                var usuarioId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(usuarioId))
-                    return Unauthorized(new { error = "No se pudo identificar al usuario" });
-
-                var notifications = _servicioNotificaciones.GetResolvedNotifications(usuarioId);
-
-                var dtos = notifications.Select(n => MapNotificationToDto(n)).ToList();
-                return Ok(dtos);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error getting resolved notifications");
-                return StatusCode(500, new { error = "Error al obtener notificaciones resueltas" });
-            }
+            return GetNotificaciones(estado);
         }
 
         /// <summary>
@@ -398,66 +327,52 @@ namespace APV.Controladores
         }
 
         /// <summary>
-        /// Marca una notificación como leída
+        /// Actualiza el estado de una notificación (acción: leida | desestimar)
         /// </summary>
-        [HttpPatch("notificaciones/{id}/marcar-leida")]
-        public IActionResult MarkNotificationAsRead(string id)
+        [HttpPatch("notificaciones/{id}")]
+        public IActionResult UpdateNotificationStatus(string id, [FromQuery] string accion)
         {
             try
             {
                 var adminCheck = ValidateAdmin();
                 if (adminCheck != null) return adminCheck;
 
-                _servicioNotificaciones.MarkAsRead(id);
-                _logger.LogInformation($"Admin marked notification {id} as read");
-                return NoContent();
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(new { error = ex.Message });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error marking notification as read");
-                return StatusCode(500, new { error = "Error al marcar notificación como leída" });
-            }
-        }
+                if (string.IsNullOrWhiteSpace(accion))
+                    return BadRequest(new { error = "La acción es requerida (leida | desestimar)" });
 
-        /// <summary>
-        /// Desestima una notificación sin eliminar el juego
-        /// Marca la notificación como resuelta y los reportes asociados como revisados
-        /// </summary>
-        [HttpPatch("notificaciones/{id}/desestimar")]
-        public IActionResult DismissNotification(string id)
-        {
-            try
-            {
-                var adminCheck = ValidateAdmin();
-                if (adminCheck != null) return adminCheck;
-
-                var notification = _servicioNotificaciones.GetNotificationById(id);
-                if (notification == null)
-                    return NotFound(new { error = "Notificación no encontrada" });
-
-                // Marcar todos los reportes asociados como revisados
-                foreach (var reportId in notification.ReportIds)
+                if (accion.Equals("leida", StringComparison.OrdinalIgnoreCase))
                 {
-                    try
-                    {
-                        _servicioReportes.UpdateReportStatus(reportId, ReportStatus.Revisado);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, $"Error updating report {reportId} status");
-                    }
+                    _servicioNotificaciones.MarkAsRead(id);
+                    _logger.LogInformation($"Admin marked notification {id} as read");
+                    return NoContent();
                 }
 
-                // Marcar la notificación como resuelta
-                _servicioNotificaciones.MarkAsResolved(id);
+                if (accion.Equals("desestimar", StringComparison.OrdinalIgnoreCase))
+                {
+                    var notification = _servicioNotificaciones.GetNotificationById(id);
+                    if (notification == null)
+                        return NotFound(new { error = "Notificación no encontrada" });
 
-                _logger.LogInformation($"Admin dismissed notification {id} without deleting the game");
+                    foreach (var reportId in notification.ReportIds)
+                    {
+                        try
+                        {
+                            _servicioReportes.UpdateReportStatus(reportId, ReportStatus.Revisado);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, $"Error updating report {reportId} status");
+                        }
+                    }
 
-                return Ok(new { message = "Notificación desestimada correctamente" });
+                    _servicioNotificaciones.MarkAsResolved(id);
+
+                    _logger.LogInformation($"Admin dismissed notification {id} without deleting the game");
+
+                    return Ok(new { message = "Notificación desestimada correctamente" });
+                }
+
+                return BadRequest(new { error = "Acción inválida. Use leida o desestimar" });
             }
             catch (KeyNotFoundException ex)
             {
@@ -465,8 +380,8 @@ namespace APV.Controladores
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error dismissing notification");
-                return StatusCode(500, new { error = "Error al desestimar la notificación" });
+                _logger.LogError(ex, "Error updating notification status");
+                return StatusCode(500, new { error = "Error al actualizar la notificación" });
             }
         }
 
@@ -613,6 +528,63 @@ namespace APV.Controladores
                 CreatedAt = n.CreatedAt,
                 ResolvedAt = n.ResolvedAt
             };
+        }
+
+        private IActionResult GetNotificaciones(string? estado)
+        {
+            try
+            {
+                var adminCheck = ValidateAdmin();
+                if (adminCheck != null) return adminCheck;
+
+                var authError = this.ValidateAuthentication(out var usuarioId);
+                if (authError != null) return authError;
+
+                List<Notification> notifications;
+                if (string.IsNullOrWhiteSpace(estado))
+                {
+                    notifications = _servicioNotificaciones.GetPendingNotifications(usuarioId);
+                }
+                else if (estado.Equals("todas", StringComparison.OrdinalIgnoreCase))
+                {
+                    notifications = _servicioNotificaciones.GetNotificationsByAdmin(usuarioId);
+                }
+                else if (estado.Equals("pendientes", StringComparison.OrdinalIgnoreCase) || estado.Equals("nueva", StringComparison.OrdinalIgnoreCase))
+                {
+                    notifications = _servicioNotificaciones.GetPendingNotifications(usuarioId);
+                }
+                else if (estado.Equals("leidas", StringComparison.OrdinalIgnoreCase) || estado.Equals("leida", StringComparison.OrdinalIgnoreCase))
+                {
+                    notifications = _servicioNotificaciones.GetReadNotifications(usuarioId);
+                }
+                else if (estado.Equals("resueltas", StringComparison.OrdinalIgnoreCase) || estado.Equals("resuelta", StringComparison.OrdinalIgnoreCase))
+                {
+                    notifications = _servicioNotificaciones.GetResolvedNotifications(usuarioId);
+                }
+                else
+                {
+                    var status = NotificationStatusExtensions.Parse(estado);
+                    notifications = status switch
+                    {
+                        NotificationStatus.Nueva => _servicioNotificaciones.GetPendingNotifications(usuarioId),
+                        NotificationStatus.Leida => _servicioNotificaciones.GetReadNotifications(usuarioId),
+                        NotificationStatus.Resuelta => _servicioNotificaciones.GetResolvedNotifications(usuarioId),
+                        _ => _servicioNotificaciones.GetNotificationsByAdmin(usuarioId)
+                    };
+                }
+
+                var dtos = notifications.Select(n => MapNotificationToDto(n)).ToList();
+                return Ok(dtos);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting notifications");
+                return StatusCode(500, new { error = "Error al obtener notificaciones" });
+            }
         }
 
         /// <summary>

@@ -35,26 +35,25 @@ function Buscador() {
     []
   )
 
-  const buildPayload = () => {
-    const payload = {
-      Texto: termino.trim() || null,
-      Categorias: categorias.length > 0 ? categorias : null,
-      TamañoMinMB: tamanioMinMB === '' ? null : Number(tamanioMinMB),
-      TamañoMaxMB: tamanioMaxMB === '' ? null : Number(tamanioMaxMB),
-      FechaDesde: fechaDesde === '' ? null : fechaDesde,
-      FechaHasta: fechaHasta === '' ? null : fechaHasta,
-      ValoracionMinima: valoracionMinima === '' ? null : Number(valoracionMinima),
-      OrdenarPor: Number(ordenarPor),
-      OrdenDescendente: ordenDescendente,
-      Pagina: 1,
-      TamañoPagina: 20,
+  const buildQueryString = () => {
+    const params = new URLSearchParams()
+
+    if (termino.trim()) params.append('Texto', termino.trim())
+    if (categorias.length > 0) {
+      categorias.forEach(cat => params.append('Categorias', cat))
     }
+    if (tamanioMinMB !== '') params.append('TamañoMinMB', tamanioMinMB)
+    if (tamanioMaxMB !== '') params.append('TamañoMaxMB', tamanioMaxMB)
+    if (fechaDesde !== '') params.append('FechaDesde', fechaDesde)
+    if (fechaHasta !== '') params.append('FechaHasta', fechaHasta)
+    if (valoracionMinima !== '') params.append('ValoracionMinima', valoracionMinima)
+    
+    params.append('OrdenarPor', ordenarPor)
+    params.append('OrdenDescendente', ordenDescendente)
+    params.append('Pagina', '1')
+    params.append('TamañoPagina', '20')
 
-    Object.keys(payload).forEach((k) => {
-      if (payload[k] === null || Number.isNaN(payload[k])) delete payload[k]
-    })
-
-    return payload
+    return params.toString()
   }
 
   const buscarJuegos = async () => {
@@ -62,13 +61,12 @@ function Buscador() {
     setCargando(true)
 
     try {
-      const response = await fetch('http://localhost:5261/api/juegos/buscar', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+      const queryString = buildQueryString()
+      const url = `http://localhost:5261/api/juegos${queryString ? `?${queryString}` : ''}`
+      
+      const response = await fetch(url, {
+        method: 'GET',
         credentials: 'include',
-        body: JSON.stringify(buildPayload()),
       })
 
       if (!response.ok) {

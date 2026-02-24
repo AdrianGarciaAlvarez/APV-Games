@@ -90,17 +90,20 @@ namespace APV.Controladores
 
         [HttpPut("{id}")]
         [Authorize]
-        public IActionResult ActualizarUsuario([FromBody] ActualizarUsuarioDto dto)
+        public IActionResult ActualizarUsuario(string id, [FromBody] ActualizarUsuarioDto dto)
         {
             try
             {
                 var authError = this.ValidateAuthentication(out var usuarioIdToken);
                 if (authError != null) return authError;
 
-                var ownershipError = this.ValidatePropietario(dto.Id);
+                if (!string.IsNullOrWhiteSpace(dto.Id) && dto.Id != id)
+                    return BadRequest(new { error = "El id del cuerpo no coincide con el id de la ruta" });
+
+                var ownershipError = this.ValidatePropietario(id);
                 if (ownershipError != null) return ownershipError;
 
-                _servicio.Update(dto.Id, dto.Nombre, dto.Password,dto.Email);
+                _servicio.Update(id, dto.Nombre, dto.Password, dto.Email);
                 return NoContent();
             }
             catch (KeyNotFoundException ex)
@@ -502,22 +505,9 @@ namespace APV.Controladores
         }
 
         [HttpGet("usuario/{userId}")]
-        public async Task<ActionResult<List<JuegoDto>>> GetJuegosPorUsuario(string userId)
+        public Task<ActionResult<List<JuegoDto>>> GetJuegosPorUsuario(string userId)
         {
-            try
-            {
-                if (string.IsNullOrWhiteSpace(userId))
-                    return BadRequest("Se requiere el id de usuario");
-
-                var juegos = _servicio.MisJuegos(userId);
-                var juegosDto = await juegos.ToJuegoDtoListAsync(_servicio, _servicioValoraciones);
-                return Ok(juegosDto);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al obtener juegos por usuario");
-                return StatusCode(500, new { error = ex.Message });
-            }
+            return GetJuegosPorUsuario(userId, requireOwner: false);
         }
 
         [HttpGet("historial/{userId}")]
@@ -551,14 +541,25 @@ namespace APV.Controladores
             }
         }
 
+
         [HttpGet("mis-juegos/{userId}")]
         [Authorize]
-        public async Task<IActionResult> GetMisJuegos(string userId)
+        public Task<ActionResult<List<JuegoDto>>> GetMisJuegos(string userId)
+        {
+            this.ValidatePropietario(userId);
+            return GetJuegosPorUsuario(userId, requireOwner: true);
+        }
+
+        private async Task<ActionResult<List<JuegoDto>>> GetJuegosPorUsuario(string userId, bool requireOwner)
         {
             try
             {
-                var ownershipError = this.ValidatePropietario(userId);
-                if (ownershipError != null) return ownershipError;
+                if (string.IsNullOrWhiteSpace(userId))
+                    return BadRequest("Se requiere el id de usuario");
+
+               
+                
+                
 
                 var juegos = _servicio.MisJuegos(userId);
                 var juegosDto = await juegos.ToJuegoDtoListAsync(_servicio, _servicioValoraciones);
@@ -566,16 +567,20 @@ namespace APV.Controladores
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error al obtener mis juegos");
+                _logger.LogError(ex, requireOwner ? "Error al obtener mis juegos" : "Error al obtener juegos por usuario");
                 return StatusCode(500, new { error = ex.Message });
             }
         }
 
-        [HttpPost("buscar")]
-        public async Task<ActionResult<ResultadoBusquedaDto>> BuscarJuegos([FromBody] BusquedaJuegosDto filtros)
+        [HttpGet]
+        public async Task<ActionResult<ResultadoBusquedaDto>> BuscarJuegos([FromQuery] BusquedaJuegosDto? filtros)
         {
             try
             {
+                filtros ??= new BusquedaJuegosDto();
+                if (filtros.Pagina <= 0) filtros.Pagina = 1;
+                if (filtros.TamañoPagina <= 0) filtros.TamañoPagina = 20;
+
                 var (juegos, total) = _servicio.BuscarJuegos(filtros);
                 var juegosDto = await juegos.ToJuegoDtoListAsync(_servicio, _servicioValoraciones);
 

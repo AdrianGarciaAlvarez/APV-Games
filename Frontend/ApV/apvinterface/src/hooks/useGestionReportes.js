@@ -78,7 +78,7 @@ export const useGestionReportes = () => {
 
     try {
       const response = await fetch(
-        `http://localhost:5261/api/admin/notificaciones/${notificationId}/desestimar`,
+        `http://localhost:5261/api/admin/notificaciones/${notificationId}?accion=desestimar`,
         {
           method: 'PATCH',
           credentials: 'include',

@@ -41,17 +41,17 @@ export const useNotificacionesAdmin = () => {
     setError(null)
 
     try {
-      // Cargar notificaciones desde todos los endpoints
+      // Cargar notificaciones desde todos los endpoints usando el parámetro de estado
       const [responsePendientes, responseLeidas, responseResueltas] = await Promise.all([
-        fetch('http://localhost:5261/api/admin/notificaciones', {
+        fetch('http://localhost:5261/api/admin/notificaciones?estado=pendientes', {
           method: 'GET',
           credentials: 'include',
         }),
-        fetch('http://localhost:5261/api/admin/notificaciones/leidas', {
+        fetch('http://localhost:5261/api/admin/notificaciones?estado=leidas', {
           method: 'GET',
           credentials: 'include',
         }),
-        fetch('http://localhost:5261/api/admin/notificaciones/resueltas', {
+        fetch('http://localhost:5261/api/admin/notificaciones?estado=resueltas', {
           method: 'GET',
           credentials: 'include',
         })
@@ -150,7 +150,7 @@ export const useNotificacionDetalle = (notificationId) => {
   const marcarComoLeida = async () => {
     try {
       const response = await fetch(
-        `http://localhost:5261/api/admin/notificaciones/${notificationId}/marcar-leida`,
+        `http://localhost:5261/api/admin/notificaciones/${notificationId}?accion=leida`,
         {
           method: 'PATCH',
           credentials: 'include',

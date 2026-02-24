@@ -59,10 +59,21 @@ namespace Servicio.Reportes
         public string CreateReport(string gameId, string userId, ReportReason reason, string description)
         {
             ValidateCreateReportParameters(gameId, userId, description);
-            ValidateGameExists(gameId);
+            var game = _servicioJuegos.Get(gameId);
+            if (game == null)
+                throw new KeyNotFoundException($"No se encontró el juego con ID {gameId}");
             ValidateReportCooldown(gameId, userId);
 
-            var report = CreateReportEntity(gameId, userId, reason, description);
+            var report = new Report
+            {
+                GameId = gameId,
+                UserId = userId,
+                Reason = reason,
+                Description = description,
+                Status = ReportStatus.Pendiente,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
             var reportId = _repositorioReportes.Add(report);
 
             ProcessReportThreshold(gameId);
@@ -82,13 +93,7 @@ namespace Servicio.Reportes
                 throw new ArgumentException("La descripción es requerida", nameof(description));
         }
 
-        private void ValidateGameExists(string gameId)
-        {
-            var game = _servicioJuegos.Get(gameId);
-            if (game == null)
-                throw new KeyNotFoundException($"No se encontró el juego con ID {gameId}");
-        }
-
+        
         private void ValidateReportCooldown(string gameId, string userId)
         {
             var existingReport = _repositorioReportes.GetByGameAndUser(gameId, userId);
@@ -104,25 +109,12 @@ namespace Servicio.Reportes
             }
         }
 
-        private static Report CreateReportEntity(string gameId, string userId, ReportReason reason, string description)
-        {
-            return new Report
-            {
-                GameId = gameId,
-                UserId = userId,
-                Reason = reason,
-                Description = description,
-                Status = ReportStatus.Pendiente,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
-            };
-        }
 
         private void ProcessReportThreshold(string gameId)
         {
             var totalReports = _repositorioReportes.GetReportCountByGameId(gameId);
             
-            if (totalReports < _reportThreshold)
+            if (totalReports < _reportThreshold )
                 return;
 
             var admin = _servicioUsuarios.GetPrimerAdmin();
