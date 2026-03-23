@@ -11,7 +11,7 @@ export const useReportarJuego = () => {
     setExito(false)
 
     try {
-      const response = await fetch('http://localhost:5261/api/reportes', {
+      const response = await fetch('/api/reportes', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

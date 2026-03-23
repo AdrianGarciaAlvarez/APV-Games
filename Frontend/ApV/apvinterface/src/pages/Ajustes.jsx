@@ -44,7 +44,7 @@ export default function Ajustes() {
     setLoading(true)
 
     try {
-      const response = await fetch(`http://localhost:5261/api/usuarios/${usuario.userId}`, {
+      const response = await fetch(`/api/usuarios/${usuario.userId}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -83,7 +83,7 @@ export default function Ajustes() {
     setLoading(true)
     
     try {
-      const response = await fetch('http://localhost:5261/api/usuarios/logout', {
+      const response = await fetch('/api/usuarios/logout', {
         method: 'POST',
         credentials: 'include',
       })

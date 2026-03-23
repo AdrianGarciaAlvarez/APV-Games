@@ -40,7 +40,7 @@ export const useAgregarImagenesGaleria = (juegoId, setMensajeError, setMostrarNo
         formData.append('images', imagen)
       })
 
-      const response = await fetch(`http://localhost:5261/api/juegos/${juegoId}/media/imagenes`, {
+      const response = await fetch(`/api/juegos/${juegoId}/media/imagenes`, {
         method: 'POST',
         credentials: 'include',
         body: formData,

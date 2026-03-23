@@ -23,7 +23,7 @@ export default function SelectorCategorias({
       setCargando(true)
       setError(null)
       
-      const response = await fetch('http://localhost:5261/api/juegos/categorias', {
+      const response = await fetch('/api/juegos/categorias', {
         method: 'GET',
         credentials: 'include',
       })

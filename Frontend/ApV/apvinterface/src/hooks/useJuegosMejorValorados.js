@@ -9,7 +9,7 @@ export const useJuegosMejorValorados = () => {
     const cargarJuegos = async () => {
       try {
         setLoading(true)
-        const response = await fetch('http://localhost:5261/api/juegos/mejor-valorados', {
+        const response = await fetch('/api/juegos/mejor-valorados', {
           method: 'GET',
           credentials: 'include',
         })

@@ -10,7 +10,7 @@ export function useDescargaJuego(id, juego, formatearTamaño) {
     try {
       setDescargando(true)
 
-      const response = await fetch(`http://localhost:5261/api/juegos/${id}/download`, {
+      const response = await fetch(`/api/juegos/${id}/download`, {
         method: 'GET',
         credentials: 'include',
       })

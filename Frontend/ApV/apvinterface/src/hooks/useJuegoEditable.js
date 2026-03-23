@@ -14,7 +14,7 @@ export function useJuegoEditable(id, usuario, navigate) {
   const cargarJuego = async () => {
     try {
       setLoading(true)
-      const response = await fetch(`http://localhost:5261/api/juegos/${id}`, {
+      const response = await fetch(`/api/juegos/${id}`, {
         method: 'GET',
         credentials: 'include',
       })
@@ -72,7 +72,7 @@ export function useJuegoEditable(id, usuario, navigate) {
 
       // De momento solo se actualizan nombre y descripción
       if (camposModificados.gameName || camposModificados.description) {
-        const response = await fetch(`http://localhost:5261/api/juegos/${id}`, {
+        const response = await fetch(`/api/juegos/${id}`, {
           method: 'PATCH',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },

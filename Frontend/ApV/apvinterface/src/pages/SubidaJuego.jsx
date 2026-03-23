@@ -135,7 +135,7 @@ export default function SubidaJuego() {
 
       await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest()
-        xhr.open('POST', 'http://localhost:5261/api/juegos', true)
+        xhr.open('POST', '/api/juegos', true)
         xhr.withCredentials = true
 
         xhr.upload.onprogress = (event) => {

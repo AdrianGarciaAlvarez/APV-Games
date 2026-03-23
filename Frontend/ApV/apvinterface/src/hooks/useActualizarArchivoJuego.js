@@ -53,7 +53,7 @@ export function useActualizarArchivoJuego(
       formData.append('Archivo', nuevoArchivo)
       formData.append('Version', nuevaVersion)
 
-      const response = await fetch(`http://localhost:5261/api/juegos/${id}/archivo`, {
+      const response = await fetch(`/api/juegos/${id}/archivo`, {
         method: 'PUT',
         credentials: 'include',
         body: formData,

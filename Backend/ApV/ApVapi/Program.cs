@@ -14,6 +14,7 @@ using Servicio.Reportes;
 using Servicio.Notificaciones;
 using Amazon.S3;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -47,12 +48,29 @@ builder.WebHost.ConfigureKestrel(options =>
     options.Limits.MaxRequestBodySize = maxRequestBodySize;
 });
 
+var allowedOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>()
+    ?.Where(origin => !string.IsNullOrWhiteSpace(origin))
+    .Select(origin => origin.TrimEnd('/'))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray()
+    ?? Array.Empty<string>();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("PermitirFrontend", policy =>
     {
+        if (allowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedOrigins);
+        }
+        else
+        {
+            policy.WithOrigins("http://localhost:5173");
+        }
+
         policy
-            .WithOrigins("http://localhost:5173")
             .AllowAnyHeader()
             .WithMethods("GET", "POST", "PUT","PATCH", "DELETE", "OPTIONS")
             .AllowCredentials()
@@ -80,12 +98,13 @@ builder.Services.AddSingleton<IAmazonS3>(sp =>
 {
     var cfg = sp.GetRequiredService<IConfiguration>();
     var section = cfg.GetSection("Storage:S3");
+    var useSsl = bool.TryParse(section["UseSSL"], out var parsedUseSsl) && parsedUseSsl;
 
     var s3Config = new AmazonS3Config
     {
         ServiceURL = section["ServiceUrl"],
         ForcePathStyle = true,
-        UseHttp = !bool.Parse(section["UseSSL"] ?? "false"),
+        UseHttp = !useSsl,
         Timeout = TimeSpan.FromMinutes(10),
     };
 
@@ -126,7 +145,7 @@ builder.Services.AddAuthentication(options =>
 .AddJwtBearer(options =>
 {
     var key = builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key missing");
-    options.RequireHttpsMetadata = true; // solo si usas HTTPS (recomendado)
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
     options.TokenValidationParameters = new TokenValidationParameters {
         ValidateIssuerSigningKey = true,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)),
@@ -155,11 +174,21 @@ builder.Services.AddAuthentication(options =>
 
 var app = builder.Build();
 
-app.UseCors("PermitirFrontend");
+var forwardedHeadersOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+};
 
-// Añadir estos middlewares antes de MapControllers()
-app.UseAuthentication();
-app.UseAuthorization();
+forwardedHeadersOptions.KnownNetworks.Clear();
+forwardedHeadersOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeadersOptions);
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
+app.UseCors("PermitirFrontend");
 
 // Middleware de manejo de errores global
 app.UseExceptionHandler(errorApp =>
@@ -171,11 +200,12 @@ app.UseExceptionHandler(errorApp =>
 
         var exceptionHandlerPathFeature = context.Features.Get<IExceptionHandlerPathFeature>();
         var exception = exceptionHandlerPathFeature?.Error;
+        var isDevelopment = app.Environment.IsDevelopment();
 
         await context.Response.WriteAsJsonAsync(new
         {
             error = exception?.Message,
-            stackTrace = exception?.StackTrace
+            stackTrace = isDevelopment ? exception?.StackTrace : null
         });
     });
 });
@@ -187,7 +217,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapControllers();
 
 app.Run();

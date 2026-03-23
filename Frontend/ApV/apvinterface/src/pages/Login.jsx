@@ -14,7 +14,7 @@ export default function Login() {
     e.preventDefault()
     setError(null)
     try {
-      const res = await fetch('http://localhost:5261/api/usuarios/login', {
+      const res = await fetch('/api/usuarios/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

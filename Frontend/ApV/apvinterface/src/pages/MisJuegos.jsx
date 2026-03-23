@@ -18,7 +18,7 @@ export default function MisJuegos() {
 
     const cargarMisJuegos = async () => {
       try {
-        const response = await fetch(`http://localhost:5261/api/juegos/mis-juegos/${usuario.userId}`, {
+        const response = await fetch(`/api/juegos/mis-juegos/${usuario.userId}`, {
           method: 'GET',
           credentials: 'include',
         })

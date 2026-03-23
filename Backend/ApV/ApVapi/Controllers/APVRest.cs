@@ -21,10 +21,12 @@ namespace APV.Controladores
     public class ControladorUsurios : ControllerBase
     {
         private readonly IServicioUsuarios _servicio;
+        private readonly IConfiguration _configuration;
 
-        public ControladorUsurios(IServicioUsuarios servicio)
+        public ControladorUsurios(IServicioUsuarios servicio, IConfiguration configuration)
         {
             _servicio = servicio;
+            _configuration = configuration;
         }
         
 
@@ -34,14 +36,7 @@ namespace APV.Controladores
             try
             {
                 var response = _servicio.Register(dto.Nombre, dto.Email, dto.Password);
-                var cookieOptions = new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = true,
-                    SameSite = SameSiteMode.Strict,
-                    Expires = DateTimeOffset.UtcNow.AddDays(7)
-                };
-                Response.Cookies.Append("jwt", response.Token, cookieOptions);
+                Response.Cookies.Append("jwt", response.Token, BuildJwtCookieOptions());
                 return Ok(response);
             }
             catch (InvalidOperationException ex)
@@ -60,14 +55,7 @@ namespace APV.Controladores
             try
             {
                 var response = _servicio.Login(dto.Email, dto.Password);
-                var cookieOptions = new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = true,
-                    SameSite = SameSiteMode.Strict,
-                    Expires = DateTimeOffset.UtcNow.AddDays(7)
-                };
-                Response.Cookies.Append("jwt", response.Token, cookieOptions);
+                Response.Cookies.Append("jwt", response.Token, BuildJwtCookieOptions());
                 return Ok(response);
             }
             catch (UnauthorizedAccessException)
@@ -84,7 +72,13 @@ namespace APV.Controladores
         [Authorize]
         public IActionResult Logout()
         {
-            Response.Cookies.Delete("jwt");
+            var path = _configuration["Auth:Cookie:Path"] ?? "/";
+            var domain = _configuration["Auth:Cookie:Domain"];
+            Response.Cookies.Delete("jwt", new CookieOptions
+            {
+                Path = path,
+                Domain = string.IsNullOrWhiteSpace(domain) ? null : domain
+            });
             return NoContent();
         }
 
@@ -118,6 +112,32 @@ namespace APV.Controladores
             {
                 return StatusCode(500, new { error = ex.Message });
             }
+        }
+
+        private CookieOptions BuildJwtCookieOptions()
+        {
+            var secure = _configuration.GetValue("Auth:Cookie:Secure", true);
+            var sameSiteRaw = _configuration["Auth:Cookie:SameSite"] ?? "Lax";
+            var days = _configuration.GetValue("Auth:Cookie:Days", 7);
+            var path = _configuration["Auth:Cookie:Path"] ?? "/";
+            var domain = _configuration["Auth:Cookie:Domain"];
+
+            var sameSite = sameSiteRaw.ToLowerInvariant() switch
+            {
+                "strict" => SameSiteMode.Strict,
+                "none" => SameSiteMode.None,
+                _ => SameSiteMode.Lax
+            };
+
+            return new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = secure,
+                SameSite = sameSite,
+                Path = path,
+                Domain = string.IsNullOrWhiteSpace(domain) ? null : domain,
+                Expires = DateTimeOffset.UtcNow.AddDays(days)
+            };
         }
 
         

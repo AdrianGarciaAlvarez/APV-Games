@@ -62,7 +62,7 @@ function Buscador() {
 
     try {
       const queryString = buildQueryString()
-      const url = `http://localhost:5261/api/juegos${queryString ? `?${queryString}` : ''}`
+      const url = `/api/juegos${queryString ? `?${queryString}` : ''}`
       
       const response = await fetch(url, {
         method: 'GET',

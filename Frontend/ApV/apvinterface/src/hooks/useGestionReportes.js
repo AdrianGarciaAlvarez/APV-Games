@@ -21,7 +21,7 @@ export const useGestionReportes = () => {
       }
 
       const response = await fetch(
-        `http://localhost:5261/api/admin/reportes/${reporteId}`,
+        `/api/admin/reportes/${reporteId}`,
         {
           method: 'PATCH',
           headers: {
@@ -52,7 +52,7 @@ export const useGestionReportes = () => {
 
     try {
       const response = await fetch(
-        `http://localhost:5261/api/admin/juegos/${gameId}`,
+        `/api/admin/juegos/${gameId}`,
         {
           method: 'DELETE',
           credentials: 'include',
@@ -78,7 +78,7 @@ export const useGestionReportes = () => {
 
     try {
       const response = await fetch(
-        `http://localhost:5261/api/admin/notificaciones/${notificationId}?accion=desestimar`,
+        `/api/admin/notificaciones/${notificationId}?accion=desestimar`,
         {
           method: 'PATCH',
           credentials: 'include',
