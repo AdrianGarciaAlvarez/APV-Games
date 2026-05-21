@@ -13,7 +13,7 @@ function CabeceraUsuario() {
   const handleLogout = async () => {
     try {
       // Llamar al endpoint de logout
-      await fetch('http://localhost:5261/api/usuarios/logout', {
+      await fetch('/api/usuarios/logout', {
         method: 'POST',
         credentials: 'include',
       })

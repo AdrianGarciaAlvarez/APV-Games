@@ -13,7 +13,7 @@ export const useHistorialDescargas = (userId) => {
 
     const cargarHistorial = async () => {
       try {
-        const response = await fetch(`http://localhost:5261/api/juegos/historial/${userId}`, {
+        const response = await fetch(`/api/juegos/historial/${userId}`, {
           method: 'GET',
           credentials: 'include',
         })

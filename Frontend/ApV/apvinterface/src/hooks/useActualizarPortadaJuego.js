@@ -46,7 +46,7 @@ export function useActualizarPortadaJuego(
       const formData = new FormData()
       formData.append('Portada', nuevaPortada)
 
-      const response = await fetch(`http://localhost:5261/api/juegos/${id}/portada`, {
+      const response = await fetch(`/api/juegos/${id}/portada`, {
         method: 'PUT',
         credentials: 'include',
         body: formData,

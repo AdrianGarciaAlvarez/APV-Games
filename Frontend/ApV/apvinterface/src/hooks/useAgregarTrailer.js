@@ -37,7 +37,7 @@ export const useAgregarTrailer = (juegoId, setMensajeError, setMostrarNotificaci
       const formData = new FormData()
       formData.append('trailer', trailerSeleccionado)
 
-      const response = await fetch(`http://localhost:5261/api/juegos/${juegoId}/media/trailer`, {
+      const response = await fetch(`/api/juegos/${juegoId}/media/trailer`, {
         method: 'POST',
         credentials: 'include',
         body: formData,

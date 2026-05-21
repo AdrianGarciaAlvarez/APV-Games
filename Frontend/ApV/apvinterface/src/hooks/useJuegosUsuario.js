@@ -14,7 +14,7 @@ export const useJuegosUsuario = (userId, initialUserName = '') => {
 
     const cargarJuegosUsuario = async () => {
       try {
-        const response = await fetch(`http://localhost:5261/api/juegos/usuario/${userId}`, {
+        const response = await fetch(`/api/juegos/usuario/${userId}`, {
           method: 'GET',
           credentials: 'include',
         })

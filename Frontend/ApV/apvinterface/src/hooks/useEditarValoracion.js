@@ -16,7 +16,7 @@ export function useEditarValoracion(valoracionId, onActualizado) {
         Comentario: comentario,
       }
 
-      const resp = await fetch(`http://localhost:5261/api/valoraciones/${valoracionId}`, {
+      const resp = await fetch(`/api/valoraciones/${valoracionId}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -44,7 +44,7 @@ export function useEditarValoracion(valoracionId, onActualizado) {
       setGuardando(true)
       setError(null)
 
-      const resp = await fetch(`http://localhost:5261/api/valoraciones/${valoracionId}`, {
+      const resp = await fetch(`/api/valoraciones/${valoracionId}`, {
         method: 'DELETE',
         credentials: 'include',
       })

@@ -81,7 +81,7 @@ export default function Register() {
 
     try {
       // Registrar 
-      const resRegistro = await fetch('http://localhost:5261/api/usuarios', {
+      const resRegistro = await fetch('/api/usuarios', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -93,7 +93,7 @@ export default function Register() {
       }
 
       //  Login 
-      const resLogin = await fetch('http://localhost:5261/api/usuarios/login', {
+      const resLogin = await fetch('/api/usuarios/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

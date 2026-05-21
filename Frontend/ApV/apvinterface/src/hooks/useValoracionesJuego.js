@@ -19,7 +19,7 @@ export function useValoracionesJuego(juegoId, usuario) {
   const cargarValoraciones = useCallback(async () => {
     try {
       setLoadingValoraciones(true)
-      const resp = await fetch(`http://localhost:5261/api/valoraciones/juego/${juegoId}`, {
+      const resp = await fetch(`/api/valoraciones/juego/${juegoId}`, {
         credentials: 'include',
       })
       if (!resp.ok) throw new Error('Error al cargar valoraciones')
@@ -50,7 +50,7 @@ export function useValoracionesJuego(juegoId, usuario) {
         Comentario: comentario,
       }
 
-      const resp = await fetch('http://localhost:5261/api/valoraciones', {
+      const resp = await fetch('/api/valoraciones', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -76,7 +76,7 @@ export function useValoracionesJuego(juegoId, usuario) {
 
   const toggleLike = async (valoracionId) => {
     try {
-      const resp = await fetch(`http://localhost:5261/api/valoraciones/${valoracionId}/like`, {
+      const resp = await fetch(`/api/valoraciones/${valoracionId}/like`, {
         method: 'POST',
         credentials: 'include',
       })

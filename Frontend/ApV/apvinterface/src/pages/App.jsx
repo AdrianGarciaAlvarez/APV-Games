@@ -12,7 +12,7 @@ function App() {
   const { juegos: juegosValorados, loading: loadingValorados } = useJuegosMejorValorados()
 
   useEffect(() => {
-    fetch('http://localhost:5261/api/juegos/populares', {
+    fetch('/api/juegos/populares', {
       method: 'GET',
       credentials: 'include',
     })

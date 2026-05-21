@@ -8,7 +8,7 @@ export function useJuegoDetalle(id) {
   useEffect(() => {
     const cargarJuego = async () => {
       try {
-        const response = await fetch(`http://localhost:5261/api/juegos/${id}`, {
+        const response = await fetch(`/api/juegos/${id}`, {
           method: 'GET',
           credentials: 'include',
         })
