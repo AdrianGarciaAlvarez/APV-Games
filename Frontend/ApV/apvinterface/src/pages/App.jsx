@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contex/AuthContext'
 import CabeceraInvitado from '../components/Cabecera/CabeceraInvitado'
 import CabeceraUsuario from '../components/Cabecera/CabeceraUsuario'
@@ -10,6 +11,7 @@ function App() {
   const { usuario } = useAuth()
   const [juegos, setJuegos] = useState([])
   const { juegos: juegosValorados, loading: loadingValorados } = useJuegosMejorValorados()
+  const navigate = useNavigate()
 
   useEffect(() => {
     fetch('/api/juegos/populares', {
@@ -43,14 +45,14 @@ function App() {
             </p>
             <div className="flex gap-4 flex-wrap">
               <a
-                href="/buscador"
+                onClick={() => navigate('/buscador')}
                 className="px-6 py-3 bg-white text-indigo-600 rounded-lg font-semibold hover:bg-indigo-50 transition-colors"
               >
                 🔍 Explorar juegos
               </a>
               {usuario && (
                 <a
-                  href="/subida"
+                  onClick={() => navigate('/subida')}
                   className="px-6 py-3 bg-indigo-700 text-white rounded-lg font-semibold hover:bg-indigo-800 transition-colors"
                 >
                   ⬆️ Subir mi juego
