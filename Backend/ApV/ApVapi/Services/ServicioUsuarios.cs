@@ -109,7 +109,7 @@ namespace Servicio.Usuarios
                 audience: audience,
                 claims: claims,
                 notBefore: DateTime.UtcNow,
-                expires: DateTime.UtcNow.AddMinutes(60), 
+                expires: DateTime.UtcNow.AddDays(7),
                 signingCredentials: creds
             );
 
